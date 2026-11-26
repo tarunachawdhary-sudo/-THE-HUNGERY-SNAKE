@@ -1,0 +1,3268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>THE HUNGERY SNAKE</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+        body {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            background: #080914;
+            font-family: system-ui, sans-serif;
+        }
+        #game-container {
+            position: relative;
+            width: min(100vw, 100vh, 750px);
+            height: min(100vw, 100vh, 750px);
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            align-items: center;
+            justify-items: center;
+        }
+        #game-container.match-mode {
+            width: min(100vw, 1500px);
+            height: min(100vh, 750px, calc((100vw - clamp(6px, 1.2vw, 18px)) / 2));
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: clamp(6px, 1.2vw, 18px);
+        }
+        .game-board {
+            position: relative;
+            width: 100%;
+            max-width: 750px;
+            aspect-ratio: 1;
+            min-width: 0;
+        }
+        #game-container.match-mode .game-board { max-width: none; }
+        #game-container.tutorial-mode {
+            width: min(100vw, 1100px);
+            height: min(100vh, 750px);
+            grid-template-columns: minmax(0, 1fr) minmax(240px, 310px);
+            gap: clamp(12px, 2vw, 24px);
+        }
+        #game-container.tutorial-mode #player-board {
+            width: min(100%, calc(100vh - 16px));
+        }
+        .board-label {
+            position: absolute;
+            z-index: 4;
+            top: 20px;
+            left: 50%;
+            color: #a0a5c0;
+            font-size: 0.75rem;
+            font-weight: 800;
+            letter-spacing: 2px;
+            pointer-events: none;
+            transform: translateX(-50%);
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+            background: #0d0f22;
+            border: 2px solid rgba(0, 243, 255, 0.3);
+            border-radius: 16px;
+            box-shadow: 0 0 30px rgba(0, 243, 255, 0.2);
+        }
+        #bot-board canvas { border-color: rgba(255, 0, 127, 0.35); }
+        .overlay-screen {
+            position: absolute;
+            inset: 0;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            border-radius: 16px;
+            background: rgba(10, 12, 28, 0.88);
+            backdrop-filter: blur(10px);
+            text-align: center;
+        }
+        .hidden { display: none !important; }
+        h1 {
+            margin-bottom: 15px;
+            color: #00f3ff;
+            background: linear-gradient(135deg, #00f3ff, #ff007f);
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-size: clamp(2rem, 8vw, 3rem);
+            letter-spacing: 3px;
+            text-transform: uppercase;
+        }
+        p {
+            margin-bottom: 20px;
+            color: #a0a5c0;
+            font-size: 1.05rem;
+            line-height: 1.5;
+        }
+        .help { color: #7880a4; font-size: 0.9rem; }
+        .btn {
+            padding: 14px 38px;
+            border: 0;
+            border-radius: 50px;
+            color: #fff;
+            background: linear-gradient(135deg, #00bfff, #0066ff);
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.4);
+            font-size: 1.1rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            cursor: pointer;
+        }
+        .btn:active { transform: scale(1.04); }
+        .menu-actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 14px;
+        }
+        .menu-actions .btn { min-width: 150px; }
+        .daily-challenge-screen { gap: 12px; overflow-y: auto; }
+        .daily-challenge-screen h1 { margin-bottom: 0; }
+        .daily-challenge-date,
+        .daily-challenge-streak,
+        .local-leaderboard p { margin: 0; }
+        .daily-challenge-rule,
+        .local-leaderboard {
+            width: min(100%, 520px);
+            padding: 14px 18px;
+            border: 1px solid rgba(0, 243, 255, 0.35);
+            border-radius: 14px;
+            background: rgba(15, 20, 42, 0.88);
+            text-align: left;
+        }
+        .daily-challenge-rule strong,
+        .local-leaderboard h2 { color: #00f3ff; }
+        .daily-challenge-rule p { margin: 6px 0 0; }
+        .daily-challenge-streak { color: #ffe39a; font-weight: 800; }
+        .local-leaderboard h2 { margin: 0 0 4px; font-size: 1.05rem; }
+        .local-leaderboard p { color: #9da4c2; font-size: 0.8rem; }
+        .local-leaderboard ol { display: grid; gap: 5px; margin: 10px 0 0; padding-left: 24px; }
+        .local-leaderboard li { padding: 3px 0; color: #f0f3ff; font-weight: 700; }
+        .reset-progress-button {
+            margin-bottom: 10px;
+            padding: 8px 16px;
+            border: 1px solid rgba(255, 104, 130, 0.6);
+            border-radius: 20px;
+            color: #ff9aab;
+            background: rgba(57, 17, 35, 0.75);
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            cursor: pointer;
+        }
+        .reset-confirmation-screen { z-index: 20; background: rgba(5, 6, 18, 0.94); }
+        .reset-dialog {
+            width: min(100%, 440px);
+            padding: clamp(18px, 4vw, 30px);
+            border: 1px solid rgba(255, 104, 130, 0.65);
+            border-radius: 20px;
+            background: #10142d;
+            box-shadow: 0 0 35px rgba(255, 40, 90, 0.2);
+            text-align: left;
+        }
+        .reset-dialog h2 { margin-bottom: 10px; color: #ff9aab; font-size: 1.4rem; }
+        .reset-dialog p { margin-bottom: 12px; font-size: 0.95rem; }
+        .reset-warning { color: #ffd27a; font-weight: 750; }
+        .reset-error { margin: 0 0 12px; color: #ff8a9b; font-size: 0.85rem; }
+        .reset-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+        .reset-actions .btn { min-width: 0; padding: 10px 16px; font-size: 0.8rem; }
+        .reset-confirm-button { background: linear-gradient(135deg, #f04462, #a90f38); box-shadow: 0 0 16px rgba(255, 40, 90, 0.25); }
+        .progress-section { width: min(100%, 460px); margin-bottom: 12px; }
+        .progress-section h2 {
+            margin-bottom: 8px;
+            color: #a0a5c0;
+            font-size: 0.8rem;
+            font-weight: 800;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+        .progress-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+        .progress-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            padding: 7px 10px;
+            border: 1px solid rgba(0, 243, 255, 0.3);
+            border-radius: 12px;
+            background: rgba(16, 20, 45, 0.94);
+        }
+        .progress-value { color: #00f3ff; font-size: 1.15rem; font-weight: 850; line-height: 1.1; }
+        .progress-label { color: #a0a5c0; font-size: 0.68rem; font-weight: 750; letter-spacing: 0.5px; text-transform: uppercase; }
+        .menu-topbar {
+            width: min(100%, 460px);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .snoins-wallet {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+            padding: 6px 12px;
+            border: 1px solid rgba(255, 190, 53, 0.55);
+            border-radius: 22px;
+            color: #ffe39a;
+            background: rgba(57, 38, 9, 0.72);
+            font-size: 0.85rem;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+        .snoins-icon { width: 24px; height: 24px; object-fit: contain; flex: 0 0 auto; }
+        .snoins-amount { color: #fff3c6; font-variant-numeric: tabular-nums; }
+        .menu-topbar .reset-progress-button { margin: 0; }
+        .progress-section h2 {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .daily-missions-open {
+            padding: 5px 9px;
+            border: 1px solid rgba(0, 243, 255, 0.42);
+            border-radius: 16px;
+            color: #9af8ff;
+            background: rgba(12, 31, 52, 0.8);
+            font-size: 0.68rem;
+            font-weight: 800;
+            letter-spacing: 0;
+            text-transform: none;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .daily-missions-open:hover { border-color: #00f3ff; }
+        #daily-missions-screen {
+            justify-content: flex-start;
+            gap: 12px;
+            overflow-y: auto;
+            text-align: left;
+        }
+        .daily-missions-heading {
+            width: 100%;
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .daily-missions-heading h1 { margin: 0 0 5px; font-size: clamp(1.45rem, 6vw, 2.2rem); }
+        .daily-missions-heading p { margin: 0; font-size: 0.8rem; }
+        .daily-missions-heading .btn { flex: 0 0 auto; padding: 8px 12px; font-size: 0.75rem; }
+        .daily-missions-wallet { align-self: flex-start; }
+        .daily-mission-list { width: 100%; display: grid; gap: 8px; }
+        .daily-mission-card {
+            padding: 10px 12px;
+            border: 1px solid rgba(0, 243, 255, 0.25);
+            border-radius: 13px;
+            background: rgba(16, 20, 45, 0.94);
+        }
+        .daily-mission-card.completed { border-color: rgba(103, 255, 193, 0.55); }
+        .daily-mission-title { display: block; margin-bottom: 3px; color: #eafaff; font-size: 0.88rem; }
+        .daily-mission-description { margin: 0 0 7px; color: #a0a5c0; font-size: 0.75rem; }
+        .daily-mission-progress-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            color: #d7eaff;
+            font-size: 0.72rem;
+            font-weight: 750;
+        }
+        .daily-mission-track {
+            height: 7px;
+            margin-top: 5px;
+            overflow: hidden;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.12);
+        }
+        .daily-mission-fill {
+            width: 0;
+            height: 100%;
+            border-radius: inherit;
+            background: linear-gradient(90deg, #00c8ff, #67ffc1);
+            transition: width 180ms ease;
+        }
+        .daily-mission-card.completed .daily-mission-fill { background: #67ffc1; }
+        .daily-mission-reward { display: inline-flex; align-items: center; gap: 3px; color: #ffe39a; }
+        .daily-mission-reward .snoins-icon { width: 18px; height: 18px; }
+        .daily-mission-state { margin: 6px 0 0; color: #9ba8c9; font-size: 0.72rem; }
+        .daily-mission-card.completed .daily-mission-state { color: #67ffc1; }
+        .daily-mission-card.completed .daily-mission-state.claim-error { color: #ff9aab; }
+        .daily-missions-wallet .snoins-amount { display: inline-block; }
+        .daily-mission-claim {
+            margin-top: 8px;
+            padding: 7px 12px;
+            border: 1px solid rgba(255, 215, 111, 0.75);
+            border-radius: 999px;
+            color: #ffe39a;
+            background: linear-gradient(135deg, rgba(62, 45, 13, 0.95), rgba(24, 28, 52, 0.95));
+            box-shadow: 0 0 12px rgba(255, 190, 53, 0.2);
+            font-size: 0.72rem;
+            font-weight: 900;
+            cursor: pointer;
+        }
+        .daily-mission-claim:hover { border-color: #fff0b0; box-shadow: 0 0 16px rgba(255, 190, 53, 0.38); }
+        .daily-mission-claim:active { transform: scale(0.97); }
+        .daily-mission-claim:focus-visible { outline: 2px solid #00f3ff; outline-offset: 3px; }
+        .reward-flight {
+            position: fixed;
+            z-index: 100;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 7px 11px;
+            border: 1px solid rgba(255, 215, 111, 0.9);
+            border-radius: 999px;
+            color: #ffe39a;
+            background: rgba(25, 22, 38, 0.97);
+            box-shadow: 0 0 20px rgba(255, 190, 53, 0.42);
+            font-size: 0.78rem;
+            font-weight: 900;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+        .reward-flight .snoins-icon { width: 26px; height: 26px; }
+        .mission-notification {
+            position: absolute;
+            z-index: 15;
+            top: 50%;
+            right: 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: min(88%, 310px);
+            padding: 12px 14px;
+            border: 1px solid rgba(255, 190, 53, 0.8);
+            border-radius: 16px;
+            color: #fff3c6;
+            background: rgba(30, 23, 12, 0.96);
+            box-shadow: 0 0 24px rgba(255, 190, 53, 0.28);
+            animation: mission-notification-enter 160ms ease-out both;
+            transform: translateY(-50%);
+        }
+        .mission-notification .snoins-icon { width: 34px; height: 34px; }
+        .mission-notification-copy { display: grid; gap: 3px; min-width: 0; }
+        .mission-notification-title { color: #ffd76f; font-size: 0.72rem; font-weight: 900; letter-spacing: 0.7px; }
+        .mission-notification-name { color: #fff; font-size: 0.86rem; font-weight: 750; line-height: 1.25; }
+        .mission-notification-reward { color: #a7ffc9; font-size: 0.78rem; font-weight: 800; }
+        @keyframes mission-notification-enter {
+            from { opacity: 0; transform: translate(10px, -50%); }
+            to { opacity: 1; transform: translate(0, -50%); }
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+        #skins-screen {
+            justify-content: flex-start;
+            gap: 14px;
+            overflow-y: auto;
+            text-align: left;
+            scrollbar-color: #00c8e8 rgba(8, 12, 31, 0.9);
+            scrollbar-width: thin;
+        }
+        #skins-screen::-webkit-scrollbar { width: 10px; }
+        #skins-screen::-webkit-scrollbar-track {
+            border: 1px solid rgba(0, 243, 255, 0.16);
+            border-radius: 999px;
+            background: rgba(8, 12, 31, 0.9);
+        }
+        #skins-screen::-webkit-scrollbar-thumb {
+            border: 2px solid rgba(8, 12, 31, 0.9);
+            border-radius: 999px;
+            background: linear-gradient(180deg, #00f3ff, #3977ff);
+            box-shadow: 0 0 8px rgba(0, 243, 255, 0.35);
+        }
+        #skins-screen::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(180deg, #72fbff, #6896ff);
+        }
+        .skins-heading {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .skins-heading h1 { margin: 0; }
+        .skins-heading .btn { padding: 8px 14px; font-size: 0.8rem; }
+        .skin-preview {
+            position: relative;
+            flex: 0 0 128px;
+            width: min(100%, 520px);
+            height: 128px;
+            margin: 0 auto;
+            overflow: hidden;
+            border: 2px solid #00f3ff;
+            border-radius: 14px;
+            background-color: #0d0f22;
+            background-image: linear-gradient(rgba(90, 110, 180, 0.13) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(90, 110, 180, 0.13) 1px, transparent 1px);
+            background-size: 18px 18px;
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.2);
+        }
+        .skin-preview-snake {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            display: flex;
+            align-items: center;
+            transform: translate(-50%, -50%);
+        }
+        .skin-preview-segment {
+            position: relative;
+            flex: 0 0 36px;
+            width: 36px;
+            height: 36px;
+            background: transparent;
+        }
+        .skin-preview-segment::before {
+            position: absolute;
+            inset: 8%;
+            border-radius: 28%;
+            background: var(--skin-segment-color, transparent);
+            content: "";
+        }
+        .skin-preview-eye {
+            position: absolute;
+            z-index: 1;
+            top: 25%;
+            left: 63%;
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            background: #07101b;
+        }
+        .skin-preview-eye + .skin-preview-eye { top: 63%; }
+        .skin-preview-bead {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            display: none;
+            width: 58px;
+            height: 58px;
+            border-radius: 50%;
+            background: #ff3b9d;
+            box-shadow: 0 0 20px #ff007f;
+            transform: translate(-50%, -50%);
+        }
+        .skin-preview-score {
+            position: absolute;
+            top: 14px;
+            left: 18px;
+            right: 18px;
+            display: none;
+            justify-content: space-between;
+            font-weight: 800;
+        }
+        .skin-preview-score .hud-card { font-size: 0.8rem; }
+        .skin-preview-score .hud-val { font-size: 1rem; }
+        .skin-preview [data-preview] { display: none; }
+        #skin-preview[data-category="snake"] .skin-preview-snake { display: flex; }
+        #skin-preview[data-category="bead"] .skin-preview-bead { display: block; }
+        #skin-preview[data-category="scoreboard"] .skin-preview-score { display: flex; }
+        #skin-preview-name { text-align: center; color: #d7eaff; font-size: 0.9rem; }
+        .skin-category-tabs {
+            width: 100%;
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 8px;
+        }
+        .skin-category-tab {
+            min-height: 46px;
+            padding: 8px 5px;
+            border: 1px solid rgba(0, 243, 255, 0.32);
+            border-radius: 12px;
+            color: #dce5ff;
+            background: #10142d;
+            font-size: clamp(0.65rem, 1.8vw, 0.85rem);
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .skin-category-tab.active {
+            border-color: #00f3ff;
+            color: #00f3ff;
+            box-shadow: 0 0 14px rgba(0, 243, 255, 0.25);
+        }
+        #skin-catalog-title { margin: 2px 0 0; color: #e8f4ff; font-size: 1rem; }
+        .skin-catalog-grid {
+            width: 100%;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+            gap: 8px;
+        }
+        .skin-tile {
+            position: relative;
+            min-height: 76px;
+            padding: 8px;
+            overflow: hidden;
+            border: 1px solid rgba(150, 170, 220, 0.26);
+            border-radius: 12px;
+            color: #fff;
+            background: rgba(15, 20, 44, 0.95);
+            text-align: left;
+            cursor: pointer;
+        }
+        .skin-tile.selected { border-color: #00f3ff; }
+        .skin-tile.equipped { box-shadow: inset 0 0 0 1px #00f3ff, 0 0 10px rgba(0, 243, 255, 0.16); }
+        .skin-tile-preview {
+            display: block;
+            height: 28px;
+            margin-bottom: 5px;
+            border: 1px solid rgba(255,255,255,0.28);
+            border-radius: 7px;
+        }
+        .skin-tile-name { display: block; padding-right: 21px; font-size: 0.72rem; font-weight: 750; }
+        .skin-tile-price { display: block; margin-top: 3px; color: #ffe39a; font-size: 0.62rem; font-weight: 800; }
+        .skin-lock {
+            position: absolute;
+            top: 5px;
+            right: 6px;
+            font-size: 1rem;
+            filter: drop-shadow(0 1px 3px #000);
+        }
+        .skin-unlock-panel {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid rgba(0, 243, 255, 0.32);
+            border-radius: 12px;
+            background: rgba(16, 20, 45, 0.95);
+        }
+        .skin-unlock-panel p { margin: 0 0 8px; font-size: 0.85rem; }
+        .skin-unlock-state { font-weight: 800; color: #ffca65; }
+        .skin-unlock-state.unlocked { color: #67ffc1; }
+        .skin-equip-btn { padding: 8px 15px; font-size: 0.8rem; }
+        .skin-equip-btn:disabled { opacity: 0.65; cursor: default; }
+        .difficulty-options {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(120px, 1fr));
+            gap: 10px;
+            width: min(100%, 400px);
+            margin-bottom: 18px;
+        }
+        .difficulty-options .btn { padding: 12px 16px; font-size: 0.95rem; }
+        .difficulty-options .btn:last-child {
+            grid-column: 1 / -1;
+            justify-self: center;
+            width: calc(50% - 5px);
+        }
+        .btn-secondary {
+            border: 1px solid rgba(0, 243, 255,  0.6);
+            background: rgba(16, 20, 45, 0.9);
+            box-shadow: none;
+        }
+        .instructions {
+            width: min(100%, 460px);
+            margin-bottom: 22px;
+            text-align: left;
+        }
+        .instructions p {
+            margin-bottom: 12px;
+            font-size: 0.98rem;
+        }
+        .instructions strong { color: #00f3ff; }
+        .tutorial-warning-robot {
+            width: min(45vw, 220px);
+            max-height: 28vh;
+            object-fit: contain;
+            margin-bottom: 12px;
+            filter: drop-shadow(0 0 18px rgba(0, 170, 255, 0.3));
+        }
+        .learning-options-screen,
+        .learning-lesson-screen {
+            justify-content: flex-start;
+            gap: 14px;
+            overflow-y: auto;
+        }
+        .learning-options-screen h1,
+        .learning-lesson-screen h1 { margin-bottom: 0; }
+        .learning-options-intro { width: min(100%, 600px); margin: 0; }
+        .learning-options-grid {
+            width: min(100%, 760px);
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+            gap: 10px;
+        }
+        .lesson-option {
+            display: grid;
+            gap: 6px;
+            min-height: 90px;
+            padding: 14px;
+            border: 1px solid rgba(0, 243, 255, 0.4);
+            border-radius: 14px;
+            color: #eafaff;
+            background: rgba(16, 20, 45, 0.95);
+            text-align: left;
+            cursor: pointer;
+            transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+        }
+        .lesson-option:hover {
+            border-color: #00f3ff;
+            box-shadow: 0 0 16px rgba(0, 243, 255, 0.2);
+            transform: translateY(-2px);
+        }
+        .lesson-option:focus-visible { outline: 2px solid #00f3ff; outline-offset: 3px; }
+        .lesson-option-title { color: #00f3ff; font-size: 0.95rem; font-weight: 900; }
+        .lesson-option-copy { color: #a0a5c0; font-size: 0.78rem; line-height: 1.4; }
+        .learning-lesson-guide {
+            width: min(100%, 760px);
+            display: grid;
+            grid-template-columns: clamp(90px, 24%, 180px) minmax(0, 1fr);
+            align-items: center;
+            gap: 14px;
+        }
+        .learning-lesson-guide .tutorial-robot { max-height: 260px; }
+        .learning-lesson-copy { margin: 0; }
+        .learning-lesson-points { display: grid; gap: 7px; margin: 12px 0 0; padding-left: 20px; color: #cbd7f5; }
+        .learning-lesson-points li { padding-left: 2px; font-size: 0.84rem; line-height: 1.4; }
+        .learning-lesson-actions { width: 100%; }
+        #tutorial-warning-screen .menu-actions { gap: 10px; }
+        .tutorial-guide {
+            position: relative;
+            z-index: 9;
+            width: 100%;
+            display: grid;
+            grid-template-columns: clamp(72px, 34%, 110px) minmax(0, 1fr);
+            align-items: center;
+            gap: 10px;
+            transition: transform 650ms ease, opacity 650ms ease;
+        }
+        .tutorial-guide.leaving {
+            opacity: 0;
+            transform: translateX(120%);
+        }
+        .tutorial-robot {
+            width: 100%;
+            max-height: 220px;
+            object-fit: contain;
+            align-self: end;
+            margin: 0;
+            filter: drop-shadow(0 0 14px rgba(0, 170, 255, 0.4));
+        }
+        .tutorial-dialogue {
+            padding: 12px 15px;
+            border: 1px solid rgba(0, 243, 255, 0.55);
+            border-radius: 16px;
+            background: rgba(8, 12, 31, 0.96);
+            box-shadow: 0 0 22px rgba(0, 150, 255, 0.2);
+            text-align: left;
+        }
+        .tutorial-dialogue h2 {
+            margin-bottom: 5px;
+            color: #00f3ff;
+            font-size: clamp(0.9rem, 2.4vw, 1.15rem);
+        }
+        .tutorial-dialogue p {
+            margin: 0;
+            color: #e2e8ff;
+            font-size: clamp(0.75rem, 2vw, 0.95rem);
+            line-height: 1.4;
+        }
+        .tutorial-dialogue .tutorial-progress {
+            margin-top: 6px;
+            color: #9da9d1;
+            font-size: 0.75rem;
+        }
+        .tutorial-dialogue .btn {
+            margin-top: 10px;
+            padding: 8px 16px;
+            font-size: 0.8rem;
+        }
+        #hud {
+            position: absolute;
+            z-index: 5;
+            top: 14px;
+            left: 18px;
+            right: 18px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            font-weight: 700;
+        }
+        .snoins-hud {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 6px 10px;
+            color: #ffe39a;
+            font-variant-numeric: tabular-nums;
+        }
+        .snoins-hud .snoins-icon { width: 20px; height: 20px; }
+        .hud-card {
+            padding: 7px 15px;
+            border: 1px solid var(--skin-score-border, rgba(0, 243, 255, 0.3));
+            border-radius: 20px;
+            background: var(--skin-score-background, #10142d);
+        }
+        .hud-val { color: var(--skin-score-accent, #00f3ff); font-size: 1.25rem; }
+        #bot-hud { position: absolute; z-index: 5; top: 14px; left: 18px; right: auto; }
+        .timer-card {
+            position: absolute;
+            z-index: 5;
+            bottom: 18px;
+            left: 18px;
+        }
+        .timer-hidden { visibility: hidden; }
+        .timer-card.urgent {
+            border-color: rgba(255, 65, 95, 0.85);
+            color: #ff6b80;
+        }
+        .timer-card.urgent .hud-val { color: #ff6b80; }
+        .back-button {
+            position: absolute;
+            z-index: 9;
+            top: 62px;
+            left: 18px;
+            padding: 8px 14px;
+            border: 1px solid rgba(0, 243, 255, 0.45);
+            border-radius: 20px;
+            color: #d7faff;
+            background: rgba(16, 20, 45, 0.95);
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .player-wait {
+            position: absolute;
+            z-index: 8;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+            border-radius: 16px;
+            color: #fff;
+            background: rgba(8, 9, 20, 0.8);
+            font-size: clamp(1rem, 3vw, 1.6rem);
+            font-weight: 800;
+            letter-spacing: 2px;
+            text-align: center;
+        }
+        .bot-result {
+            position: absolute;
+            z-index: 7;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: center;
+            gap: 14px;
+            padding: clamp(12px, 2vw, 28px);
+            border: 2px solid rgba(255, 0, 127, 0.35);
+            border-radius: 16px;
+            color: #fff;
+            background: #000;
+            font-size: clamp(0.85rem, 2vw, 1.4rem);
+            font-weight: 800;
+            line-height: 1.4;
+        }
+        .bot-result p { margin: 0; color: #fff; font-size: inherit; }
+        .bot-result strong { color: #00f3ff; }
+        #dpad {
+            position: absolute;
+            z-index: 6;
+            right: 18px;
+            bottom: 18px;
+            display: none;
+            width: 132px;
+            height: 132px;
+            grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+            gap: 5px;
+            opacity: 0.75;
+            touch-action: none;
+        }
+        .dpad-btn {
+            padding: 0;
+            appearance: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 12px;
+            color: white;
+            background: rgba(255, 255, 255, 0.15);
+            font-size: 1.4rem;
+            cursor: pointer;
+            touch-action: none;
+        }
+        .dpad-btn:active { background: rgba(0, 243, 255, 0.4); }
+        #dpad-up { grid-area: 1 / 2; }
+        #dpad-left { grid-area: 2 / 1; }
+        #dpad-right { grid-area: 2 / 3; }
+        #dpad-down { grid-area: 3 / 2; }
+        @media (pointer: coarse), (max-width: 767px) {
+            #dpad { display: grid; }
+        }
+        @media (max-width: 767px) {
+            body { height: 100vh; height: 100dvh; }
+            #game-container {
+                width: 100vw;
+                height: 100vh;
+                height: 100dvh;
+            }
+            #game-container:not(.match-mode):not(.tutorial-mode) .game-board {
+                width: min(calc(100vw - 16px), calc(100dvh - 16px));
+                max-width: none;
+            }
+            #game-container.match-mode {
+                width: 100vw;
+                height: 100vh;
+                height: 100dvh;
+                padding: 8px;
+                grid-template-columns: minmax(0, 1fr);
+                grid-template-rows: minmax(0, 1fr);
+                gap: 0;
+            }
+            #game-container.match-mode #player-board {
+                width: min(100%, calc(100dvh - 16px));
+                max-width: none;
+            }
+            #game-container.match-mode #bot-board { display: none; }
+            #game-container.match-mode #player-board #bot-hud {
+                top: 50px;
+                right: 8px;
+                left: auto;
+                padding: 5px 8px;
+            }
+            #dpad { display: none; }
+        }
+        @media (max-width: 600px) {
+            #hud { top: 8px; left: 8px; right: 8px; }
+            .hud-card { padding: 5px 8px; font-size: 0.7rem; }
+            .hud-val { font-size: 0.95rem; }
+            .timer-card { bottom: 8px; left: 8px; }
+            .board-label { top: 15px; font-size: 0.6rem; letter-spacing: 1px; }
+            .back-button { top: 50px; left: 8px; padding: 6px 10px; font-size: 0.65rem; }
+            .difficulty-options { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 320px); gap: 8px; }
+            .difficulty-options .btn { padding: 10px 8px; font-size: 0.85rem; }
+            .tutorial-dialogue { padding: 9px 10px; }
+            .tutorial-dialogue .btn { margin-top: 7px; padding: 7px 12px; }
+            #skins-screen { padding: 12px; gap: 10px; }
+            .skin-preview { flex-basis: 100px; height: 100px; }
+            .skin-preview-segment { flex-basis: 30px; width: 30px; height: 30px; }
+            .skin-preview-eye { width: 3px; height: 3px; }
+            .skin-preview-bead { width: 50px; height: 50px; }
+            .skin-preview-score { top: 8px; left: 8px; right: 8px; }
+            .skin-preview-score .hud-card { padding: 5px 8px; font-size: 0.7rem; }
+            .skin-preview-score .hud-val { font-size: 0.95rem; }
+            .skin-category-tabs { gap: 5px; }
+            .skin-category-tab { min-height: 42px; padding: 6px 2px; }
+            .skin-catalog-grid { grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); gap: 6px; }
+            .skin-tile { min-height: 70px; padding: 6px; }
+            .skin-tile-name { font-size: 0.65rem; }
+            #start-screen { padding: 12px; overflow-y: auto; gap: 8px; }
+            #start-screen h1 { margin-bottom: 8px; font-size: clamp(1.6rem, 7vw, 2.15rem); letter-spacing: 2px; }
+            .progress-section { margin-bottom: 0; }
+            .progress-grid { gap: 6px; }
+            .progress-card { padding: 6px 8px; }
+            .progress-value { font-size: 1rem; }
+            .progress-label { font-size: 0.58rem; }
+            .reset-progress-button { margin-bottom: 7px; padding: 7px 12px; font-size: 0.65rem; }
+            .menu-topbar .reset-progress-button { margin: 0; padding: 7px 10px; font-size: 0.6rem; }
+            .snoins-wallet { gap: 4px; padding: 4px 8px; font-size: 0.75rem; }
+            .snoins-wallet .snoins-icon { width: 22px; height: 22px; }
+            .daily-missions-open { padding: 5px 7px; font-size: 0.62rem; }
+            .daily-missions-heading .btn { padding: 7px 10px; }
+            .daily-mission-card { padding: 8px 10px; }
+            .daily-mission-list { gap: 6px; }
+            .learning-options-screen,
+            .learning-lesson-screen { padding: 12px; gap: 9px; }
+            .learning-options-screen h1,
+            .learning-lesson-screen h1 { font-size: clamp(1.5rem, 7vw, 2.1rem); }
+            .learning-options-grid { grid-template-columns: 1fr; gap: 7px; }
+            .lesson-option { min-height: 72px; padding: 10px 12px; }
+            .learning-lesson-guide { grid-template-columns: 72px minmax(0, 1fr); gap: 8px; }
+            .learning-lesson-guide .tutorial-robot { max-height: 170px; }
+            .learning-lesson-points { gap: 5px; margin-top: 8px; }
+            .learning-lesson-points li { font-size: 0.76rem; }
+            .mission-notification { right: 8px; gap: 7px; padding: 9px 10px; }
+            .mission-notification .snoins-icon { width: 28px; height: 28px; }
+            .mission-notification-title { font-size: 0.64rem; }
+            .mission-notification-name { font-size: 0.78rem; }
+            .mission-notification-reward { font-size: 0.7rem; }
+            .snoins-hud { gap: 2px; padding: 5px 6px; }
+            .snoins-hud .snoins-icon { width: 17px; height: 17px; }
+            #start-screen .menu-actions { gap: 8px; }
+            #start-screen .menu-actions .btn { min-width: 132px; padding: 10px 12px; font-size: 0.85rem; }
+        }
+        @media (max-width: 767px) {
+            #game-container.tutorial-mode {
+                width: 100vw;
+                height: 100vh;
+                grid-template-columns: minmax(0, 1fr);
+                grid-template-rows: minmax(0, 1fr) auto;
+                gap: 6px;
+                padding: 8px;
+            }
+            #game-container.tutorial-mode #player-board {
+                width: min(100%, calc(100vh - 190px));
+            }
+            #game-container.tutorial-mode .tutorial-guide {
+                width: min(100%, 520px);
+                max-height: min(220px, 32vh);
+                grid-template-columns: clamp(56px, 20%, 88px) minmax(0, 1fr);
+                gap: 8px;
+                align-self: stretch;
+                overflow-y: auto;
+            }
+            #game-container.tutorial-mode .tutorial-robot { max-height: 150px; }
+        }
+    </style>
+</head>
+<body>
+    <main id="game-container">
+        <section id="player-board" class="game-board">
+            <canvas id="gameCanvas" aria-label="THE HUNGERY SNAKE player board"></canvas>
+            <div id="player-mode-label" class="board-label">PRACTICE</div>
+            <button id="back-to-modes" class="back-button hidden" type="button">← Back to Modes</button>
+            <div id="hud">
+                <div class="hud-card">SCORE: <span id="score" class="hud-val">0</span></div>
+                <div class="hud-card">HIGH: <span id="high-score" class="hud-val">0</span></div>
+                <div class="hud-card snoins-hud" aria-label="Snoins balance">
+                    <img class="snoins-icon" src="Golden Serpent Coin Emblem.png" alt="">
+                    <span id="snoins-hud-balance" class="hud-val">0</span>
+                </div>
+            </div>
+            <div id="match-timer-card" class="hud-card timer-card timer-hidden">TIME: <span id="match-timer-value" class="hud-val">02:00</span></div>
+            <div id="bot-turn-screen" class="player-wait hidden">BOT IS PLAYING FIRST...</div>
+            <div id="mission-notification" class="mission-notification hidden" role="alert" aria-live="assertive">
+                <img class="snoins-icon" src="Golden Serpent Coin Emblem.png" alt="">
+                <div class="mission-notification-copy">
+                    <span class="mission-notification-title">DAILY MISSION COMPLETE!</span>
+                    <span id="mission-notification-name" class="mission-notification-name"></span>
+                    <span id="mission-notification-reward" class="mission-notification-reward"></span>
+                </div>
+            </div>
+            <div id="dpad" role="group" aria-label="Touch controls">
+                <button id="dpad-up" class="dpad-btn" type="button" aria-label="Move up">▲</button>
+                <button id="dpad-left" class="dpad-btn" type="button" aria-label="Move left">◀</button>
+                <button id="dpad-right" class="dpad-btn" type="button" aria-label="Move right">▶</button>
+                <button id="dpad-down" class="dpad-btn" type="button" aria-label="Move down">▼</button>
+            </div>
+        </section>
+        <aside id="tutorial-guide" class="tutorial-guide hidden" aria-live="polite">
+            <img class="tutorial-robot" src="Waving Friendly Futuristic Robot.png" alt="Your friendly snake-game tutor">
+            <div class="tutorial-dialogue">
+                <h2 id="tutorial-dialogue-title">Robot Guide</h2>
+                <p id="tutorial-dialogue-text"></p>
+                <p id="tutorial-dialogue-progress" class="tutorial-progress"></p>
+                <button id="tutorial-dialogue-btn" class="btn hidden" type="button"></button>
+            </div>
+        </aside>
+        <section id="bot-board" class="game-board hidden" aria-label="Bot opponent board">
+            <canvas id="botCanvas" aria-label="Bot game board"></canvas>
+            <div id="bot-label" class="board-label">BOT</div>
+            <div id="bot-hud" class="hud-card" aria-label="Bot score">BOT: <span id="bot-score" class="hud-val">0</span></div>
+            <div id="bot-result-overlay" class="bot-result hidden">
+                <p>→ BOT'S SCORE = <strong id="bot-final-score">0</strong></p>
+                <p>→ BEAT <strong id="bot-score-to-beat">0</strong> TO WIN</p>
+            </div>
+        </section>
+        <section id="start-screen" class="overlay-screen">
+            <div class="menu-topbar">
+                <div class="snoins-wallet" role="status" aria-label="Snoins balance">
+                    <img class="snoins-icon" src="Golden Serpent Coin Emblem.png" alt="">
+                    <span id="snoins-balance" class="snoins-amount">0</span>
+                    <span>Snoins</span>
+                </div>
+                <button id="reset-progress-open" class="reset-progress-button" type="button">Reset Progress</button>
+            </div>
+            <section class="progress-section" aria-labelledby="progress-title">
+                <h2 id="progress-title">
+                    <span>Progress</span>
+                    <button id="daily-missions-open" class="daily-missions-open" type="button">
+                        Daily Missions <span id="daily-missions-summary">0/6</span>
+                    </button>
+                </h2>
+                <div class="progress-grid">
+                    <div class="progress-card">
+                        <span class="progress-value" id="matches-played" aria-live="polite">0</span>
+                        <span class="progress-label">Matches played</span>
+                    </div>
+                    <div class="progress-card">
+                        <span class="progress-value" id="beads-collected">0</span>
+                        <span class="progress-label">Beads collected</span>
+                    </div>
+                    <div class="progress-card">
+                        <span class="progress-value" id="matches-won">0</span>
+                        <span class="progress-label">Matches won</span>
+                    </div>
+                    <div class="progress-card">
+                        <span class="progress-value" id="matches-lost">0</span>
+                        <span class="progress-label">Matches lost</span>
+                    </div>
+                </div>
+            </section>
+            <h1>THE HUNGERY SNAKE</h1>
+            <div class="menu-actions">
+                <button id="learn-btn" class="btn btn-secondary" type="button">Learn</button>
+                <button id="practice-btn" class="btn btn-secondary" type="button">Practice</button>
+                <button id="match-btn" class="btn" type="button">Match</button>
+                <button id="daily-challenge-btn" class="btn" type="button">Daily Challenge</button>
+                <button id="time-attack-btn" class="btn btn-secondary" type="button">Time Attack · 60s</button>
+                <button id="skins-btn" class="btn btn-secondary" type="button">Skins</button>
+            </div>
+        </section>
+        <section id="daily-challenge-screen" class="overlay-screen daily-challenge-screen hidden" aria-labelledby="daily-challenge-title">
+            <h1 id="daily-challenge-title">Daily Challenge</h1>
+            <p id="daily-challenge-date" class="daily-challenge-date"></p>
+            <div class="daily-challenge-rule">
+                <strong>Today's shared rule</strong>
+                <p id="daily-challenge-rule"></p>
+            </div>
+            <p class="daily-challenge-streak">Current streak: <span id="daily-challenge-streak">0 days</span></p>
+            <section class="local-leaderboard" aria-labelledby="local-leaderboard-title">
+                <h2 id="local-leaderboard-title">Local Leaderboard</h2>
+                <p>Top runs saved on this browser only.</p>
+                <ol id="daily-challenge-leaderboard"></ol>
+            </section>
+            <div class="menu-actions">
+                <button id="daily-challenge-start" class="btn" type="button">Start Challenge</button>
+                <button id="daily-challenge-back" class="btn btn-secondary" type="button">Back</button>
+            </div>
+        </section>
+        <section id="daily-missions-screen" class="overlay-screen hidden" aria-labelledby="daily-missions-title">
+            <div class="daily-missions-heading">
+                <div>
+                    <h1 id="daily-missions-title">Daily Missions</h1>
+                    <p>Complete missions, then claim your Snoins. Resets each day.</p>
+                </div>
+                <button id="daily-missions-back" class="btn btn-secondary" type="button">Back</button>
+            </div>
+            <div class="snoins-wallet daily-missions-wallet" role="status" aria-label="Snoins balance">
+                <img class="snoins-icon" src="Golden Serpent Coin Emblem.png" alt="">
+                <span id="daily-missions-snoins" class="snoins-amount">0</span>
+                <span>Snoins</span>
+            </div>
+            <div id="daily-mission-list" class="daily-mission-list"></div>
+        </section>
+        <section id="skins-screen" class="overlay-screen hidden">
+            <div class="skins-heading">
+                <h1>Skins</h1>
+                <button id="skins-back-btn" class="btn btn-secondary" type="button">Back</button>
+            </div>
+            <div id="skin-preview" class="skin-preview" aria-label="Preview of equipped skins">
+                <div class="skin-preview-snake" data-preview="snake" aria-hidden="true">
+                    <span class="skin-preview-segment"></span>
+                    <span class="skin-preview-segment"></span>
+                    <span class="skin-preview-segment"></span>
+                    <span class="skin-preview-segment head">
+                        <i class="skin-preview-eye"></i>
+                        <i class="skin-preview-eye"></i>
+                    </span>
+                </div>
+                <span class="skin-preview-bead" data-preview="bead" aria-hidden="true"></span>
+                <div class="skin-preview-score" data-preview="scoreboard" aria-hidden="true">
+                    <div class="hud-card">SCORE: <span class="hud-val">120</span></div>
+                    <div class="hud-card">HIGH: <span class="hud-val">250</span></div>
+                </div>
+            </div>
+            <p id="skin-preview-name">Current snake: Classic Cyan</p>
+            <div id="skin-category-tabs" class="skin-category-tabs" aria-label="Skin categories"></div>
+            <h2 id="skin-catalog-title">Snakes</h2>
+            <div id="skin-catalog-grid" class="skin-catalog-grid"></div>
+            <section id="skin-unlock-panel" class="skin-unlock-panel hidden" aria-live="polite">
+                <p id="skin-selected-name"></p>
+                <p id="skin-match-requirement"></p>
+                <p id="skin-unlock-state" class="skin-unlock-state"></p>
+                <button id="skin-equip-btn" class="btn skin-equip-btn" type="button">Equip</button>
+            </section>
+        </section>
+        <section id="difficulty-screen" class="overlay-screen hidden">
+            <h1>Choose Difficulty</h1>
+            <p>Higher difficulties mean a higher score to beat and a faster bot.</p>
+            <div class="difficulty-options">
+                <button class="btn difficulty-btn" data-difficulty="easy" type="button">Easy</button>
+                <button class="btn difficulty-btn" data-difficulty="good" type="button">Good</button>
+                <button class="btn difficulty-btn" data-difficulty="medium" type="button">Medium</button>
+                <button class="btn difficulty-btn" data-difficulty="challenging" type="button">Challenging</button>
+                <button class="btn difficulty-btn" data-difficulty="legendary" type="button">Legendary</button>
+            </div>
+            <button id="difficulty-back-btn" class="btn btn-secondary" type="button">Back</button>
+        </section>
+        <section id="learn-screen" class="overlay-screen hidden">
+            <h1>Learn to Play</h1>
+            <p>Choose an interactive tutorial for the controls or a guide to any game mode.</p>
+            <div class="menu-actions">
+                <button id="start-learning-btn" class="btn" type="button">Start Learning</button>
+                <button id="back-btn" class="btn btn-secondary" type="button">Back</button>
+            </div>
+        </section>
+        <section id="learning-options-screen" class="overlay-screen learning-options-screen hidden"
+            aria-labelledby="learning-options-title">
+            <h1 id="learning-options-title">Choose a Lesson</h1>
+            <p class="learning-options-intro">Pick a topic to learn how it works, then try it in the game.</p>
+            <div class="learning-options-grid">
+                <button class="lesson-option" data-lesson="controls" type="button">
+                    <span class="lesson-option-title">Controls &amp; Practice</span>
+                    <span class="lesson-option-copy">Learn steering, collecting beads, and avoiding your own body.</span>
+                </button>
+                <button class="lesson-option" data-lesson="match" type="button">
+                    <span class="lesson-option-title">Bot Match</span>
+                    <span class="lesson-option-copy">Learn about the bot's turn, difficulty, and beating its score.</span>
+                </button>
+                <button class="lesson-option" data-lesson="dailyChallenge" type="button">
+                    <span class="lesson-option-title">Daily Challenge</span>
+                    <span class="lesson-option-copy">Learn about today's shared rule, your streak, and the leaderboard.</span>
+                </button>
+                <button class="lesson-option" data-lesson="timeAttack" type="button">
+                    <span class="lesson-option-title">Time Attack</span>
+                    <span class="lesson-option-copy">Collect as many beads as you can before the 60-second timer ends.</span>
+                </button>
+                <button class="lesson-option" data-lesson="missions" type="button">
+                    <span class="lesson-option-title">Missions &amp; Snoins</span>
+                    <span class="lesson-option-copy">Complete daily goals, claim Snoins, and spend them on skins.</span>
+                </button>
+            </div>
+            <button id="learning-options-back" class="btn btn-secondary" type="button">Back</button>
+        </section>
+        <section id="learning-lesson-screen" class="overlay-screen learning-lesson-screen hidden"
+            aria-labelledby="learning-lesson-title">
+            <div class="learning-lesson-guide">
+                <img class="tutorial-robot" src="Waving Friendly Futuristic Robot.png" alt="Friendly robot guide">
+                <div class="tutorial-dialogue">
+                    <h2 id="learning-lesson-title"></h2>
+                    <p id="learning-lesson-copy" class="learning-lesson-copy"></p>
+                    <ul id="learning-lesson-points" class="learning-lesson-points"></ul>
+                </div>
+            </div>
+            <div class="menu-actions learning-lesson-actions">
+                <button id="learning-lesson-action" class="btn" type="button"></button>
+                <button id="learning-lesson-back" class="btn btn-secondary" type="button">Back to Lessons</button>
+            </div>
+        </section>
+        <section id="tutorial-warning-screen" class="overlay-screen hidden">
+            <img class="tutorial-warning-robot" src="Waving Friendly Futuristic Robot.png" alt="Friendly robot waving hello">
+            <h1>Ready to Learn?</h1>
+            <p>Read the instructions carefully; don't ignore them!</p>
+            <div class="menu-actions">
+                <button id="tutorial-warning-back" class="btn btn-secondary" type="button">Back to Lessons</button>
+                <button id="tutorial-warning-btn" class="btn" type="button">I Understand</button>
+            </div>
+        </section>
+        <section id="game-over-screen" class="overlay-screen hidden">
+            <h1 id="game-over-title">Game Over</h1>
+            <p id="game-over-msg">You hit your own body!</p>
+            <p>Final Score: <span id="final-score" class="hud-val">0</span></p>
+            <div class="menu-actions">
+                <button id="restart-btn" class="btn" type="button">Play Again</button>
+                <button id="mode-select-btn" class="btn btn-secondary" type="button">Mode Select</button>
+            </div>
+        </section>
+        <section id="reset-confirmation-screen" class="overlay-screen reset-confirmation-screen hidden"
+            role="dialog" aria-modal="true" aria-labelledby="reset-confirmation-title">
+            <div class="reset-dialog">
+                <h2 id="reset-confirmation-title">Are you sure?</h2>
+                <p>This will permanently reset your game progress.</p>
+                <p class="reset-warning">Your Snoins, daily missions, Daily Challenge streak and leaderboard, matches, beads, wins, losses, high score, and all unlocked or equipped skins will be lost.</p>
+                <p id="reset-progress-error" class="reset-error hidden" role="alert"></p>
+                <div class="reset-actions">
+                    <button id="reset-progress-cancel" class="btn btn-secondary" type="button">Cancel</button>
+                    <button id="reset-progress-confirm" class="btn reset-confirm-button" type="button">Reset Everything</button>
+                </div>
+            </div>
+        </section>
+        <div id="snoins-announcement" class="sr-only" role="status" aria-live="polite"></div>
+    </main>
+    <script>
+        (() => {
+            "use strict";
+
+            const canvas = document.getElementById("gameCanvas");
+            const ctx = canvas.getContext("2d");
+            const botCanvas = document.getElementById("botCanvas");
+            const botCtx = botCanvas.getContext("2d");
+            const gameContainer = document.getElementById("game-container");
+            const playerBoard = document.getElementById("player-board");
+            const botBoard = document.getElementById("bot-board");
+            const botHud = document.getElementById("bot-hud");
+            const botLabel = document.getElementById("bot-label");
+            const backToModesButton = document.getElementById("back-to-modes");
+            const scoreEl = document.getElementById("score");
+            const highScoreEl = document.getElementById("high-score");
+            const matchesPlayedEl = document.getElementById("matches-played");
+            const beadsCollectedEl = document.getElementById("beads-collected");
+            const matchesWonEl = document.getElementById("matches-won");
+            const matchesLostEl = document.getElementById("matches-lost");
+            const snoinsBalanceEl = document.getElementById("snoins-balance");
+            const snoinsHudBalanceEl = document.getElementById("snoins-hud-balance");
+            const dailyMissionsSnoinsEl = document.getElementById("daily-missions-snoins");
+            const dailyMissionsSummaryEl = document.getElementById("daily-missions-summary");
+            const dailyMissionListEl = document.getElementById("daily-mission-list");
+            const dailyMissionsScreen = document.getElementById("daily-missions-screen");
+            const dailyChallengeScreen = document.getElementById("daily-challenge-screen");
+            const dailyChallengeDateEl = document.getElementById("daily-challenge-date");
+            const dailyChallengeRuleEl = document.getElementById("daily-challenge-rule");
+            const dailyChallengeStreakEl = document.getElementById("daily-challenge-streak");
+            const dailyChallengeLeaderboardEl = document.getElementById("daily-challenge-leaderboard");
+            const snoinsAnnouncement = document.getElementById("snoins-announcement");
+            const missionNotification = document.getElementById("mission-notification");
+            const missionNotificationName = document.getElementById("mission-notification-name");
+            const missionNotificationReward = document.getElementById("mission-notification-reward");
+            const resetProgressScreen = document.getElementById("reset-confirmation-screen");
+            const resetProgressError = document.getElementById("reset-progress-error");
+            const resetProgressOpenButton = document.getElementById("reset-progress-open");
+            const resetProgressCancelButton = document.getElementById("reset-progress-cancel");
+            const resetProgressConfirmButton = document.getElementById("reset-progress-confirm");
+            const skinsScreen = document.getElementById("skins-screen");
+            const skinPreview = document.getElementById("skin-preview");
+            const skinPreviewName = document.getElementById("skin-preview-name");
+            const skinCategoryTabs = document.getElementById("skin-category-tabs");
+            const skinCatalogTitle = document.getElementById("skin-catalog-title");
+            const skinCatalogGrid = document.getElementById("skin-catalog-grid");
+            const skinUnlockPanel = document.getElementById("skin-unlock-panel");
+            const skinSelectedName = document.getElementById("skin-selected-name");
+            const skinMatchRequirement = document.getElementById("skin-match-requirement");
+            const skinUnlockState = document.getElementById("skin-unlock-state");
+            const skinEquipButton = document.getElementById("skin-equip-btn");
+            const botScoreEl = document.getElementById("bot-score");
+            const matchTimerCard = document.getElementById("match-timer-card");
+            const matchTimerEl = document.getElementById("match-timer-value");
+            const playerModeLabel = document.getElementById("player-mode-label");
+            const botTurnScreen = document.getElementById("bot-turn-screen");
+            const botResultOverlay = document.getElementById("bot-result-overlay");
+            const botFinalScoreEl = document.getElementById("bot-final-score");
+            const botScoreToBeatEl = document.getElementById("bot-score-to-beat");
+            const finalScoreEl = document.getElementById("final-score");
+            const startScreen = document.getElementById("start-screen");
+            const difficultyScreen = document.getElementById("difficulty-screen");
+            const learnScreen = document.getElementById("learn-screen");
+            const learningOptionsScreen = document.getElementById("learning-options-screen");
+            const learningLessonScreen = document.getElementById("learning-lesson-screen");
+            const learningLessonTitle = document.getElementById("learning-lesson-title");
+            const learningLessonCopy = document.getElementById("learning-lesson-copy");
+            const learningLessonPoints = document.getElementById("learning-lesson-points");
+            const learningLessonActionButton = document.getElementById("learning-lesson-action");
+            const tutorialWarningScreen = document.getElementById("tutorial-warning-screen");
+            const tutorialWarningBackButton = document.getElementById("tutorial-warning-back");
+            const tutorialGuide = document.getElementById("tutorial-guide");
+            const tutorialDialogueTitle = document.getElementById("tutorial-dialogue-title");
+            const tutorialDialogueText = document.getElementById("tutorial-dialogue-text");
+            const tutorialDialogueProgress = document.getElementById("tutorial-dialogue-progress");
+            const tutorialDialogueButton = document.getElementById("tutorial-dialogue-btn");
+            const gameOverScreen = document.getElementById("game-over-screen");
+            const gameOverMessage = document.getElementById("game-over-msg");
+            const gameOverTitle = document.getElementById("game-over-title");
+            const gridSize = 24;
+            const matchTimeLimitMs = 120000;
+            const timeAttackDurationMs = 60000;
+            const dailyChallengeRules = [
+                { name: "Quick Coils", startSpeed: 105 },
+                { name: "Steady Serpent", startSpeed: 125 },
+                { name: "Slow Burn", startSpeed: 145 }
+            ];
+            const learningLessonContent = {
+                match: {
+                    title: "Bot Match",
+                    intro: "A match is a head-to-head score challenge against the robot.",
+                    points: [
+                        "Choose a difficulty. The bot takes its turn first, then you play.",
+                        "Collect beads to score 10 points each. Beat the bot's score before the two-minute timer runs out.",
+                        "On phones, both turns use one board; the bot's score stays visible when your turn begins."
+                    ],
+                    action: "Choose Match Difficulty"
+                },
+                dailyChallenge: {
+                    title: "Daily Challenge",
+                    intro: "Take on the same daily rule as other players and build a run streak.",
+                    points: [
+                        "The shared rule changes by UTC date. Collect beads and finish your run to post a score.",
+                        "Complete a challenge on consecutive UTC days to keep your streak.",
+                        "The leaderboard and streak are saved on this browser only; there is no online ranking."
+                    ],
+                    action: "View Today's Challenge"
+                },
+                timeAttack: {
+                    title: "Time Attack",
+                    intro: "A quick score run: collect as many beads as you can before time runs out.",
+                    points: [
+                        "You have 60 seconds. Each bead is worth 10 points and makes the snake longer.",
+                        "The round ends when the timer expires or you hit your own body.",
+                        "Use arrows or WASD on computer; swipe on a phone."
+                    ],
+                    action: "Start 60-Second Run"
+                },
+                missions: {
+                    title: "Missions & Snoins",
+                    intro: "Daily missions reward Snoins, the game's currency.",
+                    points: [
+                        "Finish a mission, then open Daily Missions and press its Claim button.",
+                        "Claiming adds Snoins to your wallet with a coin animation.",
+                        "Spend Snoins as an alternative way to unlock skins."
+                    ],
+                    action: "Open Daily Missions"
+                }
+            };
+            const difficultySettings = {
+                easy: { minFoods: 8, maxFoods: 12, botSpeed: 76 },
+                good: { minFoods: 12, maxFoods: 16, botSpeed: 68 },
+                medium: { minFoods: 16, maxFoods: 20, botSpeed: 60 },
+                challenging: { minFoods: 21, maxFoods: 25, botSpeed: 52 },
+                legendary: { minFoods: 28, maxFoods: 35, botSpeed: 44 }
+            };
+            const dailyMissionDefinitions = [
+                {
+                    id: "collectBeads",
+                    title: "Collect 15 beads",
+                    description: "Collect beads across any game modes.",
+                    target: 15,
+                    reward: 30
+                },
+                {
+                    id: "playMatch",
+                    title: "Complete 3 bot matches",
+                    description: "Finish the bot's round and play your turn.",
+                    target: 3,
+                    reward: 35
+                },
+                {
+                    id: "winMatch",
+                    title: "Win 2 bot matches",
+                    description: "Beat the bot's score twice.",
+                    target: 2,
+                    reward: 50
+                },
+                {
+                    id: "collectInOneRun",
+                    title: "Collect 8 beads in one run",
+                    description: "Collect them before that game ends.",
+                    target: 1,
+                    runGoal: 8,
+                    runGoalUnit: "beads",
+                    reward: 40
+                },
+                {
+                    id: "scoreInOneRun",
+                    title: "Score 150 points in one run",
+                    description: "Reach 150 points before the game ends.",
+                    target: 1,
+                    runGoal: 150,
+                    runGoalUnit: "points",
+                    reward: 55
+                },
+                {
+                    id: "winHardMatch",
+                    title: "Win a Challenging or Legendary match",
+                    description: "Beat the bot on either of the two highest difficulties.",
+                    target: 1,
+                    reward: 45
+                }
+            ];
+            const economyStorageKey = "hungry_snake_economy";
+            const dailyChallengeStorageKey = "hungry_snake_daily_challenge";
+            const skinCategoryInfo = {
+                board: {
+                    label: "Game Boards",
+                    names: ["Midnight Grid", "Deep Ocean", "Solar Flare", "Forest Floor", "Violet Nebula", "Arctic Ice", "Rose Quartz", "Toxic Lagoon", "Golden Hour", "Cosmic Dust", "Candy Circuit", "Volcanic Ash", "Moonlit Lake", "Prism Field", "Jade Temple", "Blue Comet", "Coral Reef", "Phantom Grid", "Aurora Night", "Royal Galaxy"],
+                    unlocks: [0, 1, 2, 4, 6, 8, 10, 12, 15, 18, 20, 25, 30, 35, 40, 50, 60, 75, 100, 150]
+                },
+                snake: {
+                    label: "Snakes",
+                    names: ["Classic Cyan", "Ruby Runner", "Lime Lightning", "Golden Coil", "Purple Viper", "Frost Serpent", "Tangerine Rush", "Emerald Fang", "Cotton Candy", "Shadow Scale", "Rainbow Dash", "Blue Flame", "Rose Dragon", "Acid Wave", "Silver Streak", "Solar Serpent", "Ocean Spirit", "Neon Tiger", "Amethyst Coil", "Prismatic King"],
+                    unlocks: [0, 1, 3, 5, 7, 10, 12, 15, 18, 20, 25, 30, 35, 40, 50, 60, 75, 100, 125, 175]
+                },
+                bead: {
+                    label: "Beads",
+                    names: ["Berry Bead", "Blueberry Pop", "Lemon Drop", "Mint Candy", "Grape Glow", "Peach Pearl", "Cherry Spark", "Aqua Orb", "Mango Shine", "Pink Prism", "Emerald Gem", "Solar Marble", "Icy Crystal", "Cosmic Core", "Tangerine Orb", "Violet Star", "Golden Pearl", "Neon Jewel", "Rainbow Marble", "Galaxy Heart"],
+                    unlocks: [0, 2, 4, 6, 8, 10, 14, 18, 22, 25, 30, 35, 40, 50, 60, 70, 80, 100, 125, 160]
+                },
+                scoreboard: {
+                    label: "Scoreboards",
+                    names: ["Cyan Console", "Rose Panel", "Lime Display", "Amber Arcade", "Violet Vault", "Ice Station", "Coral Control", "Emerald Screen", "Sunset Panel", "Neon Nights", "Ocean Monitor", "Cherry Circuit", "Solar Station", "Dreamscape HUD", "Jade Display", "Starlight Panel", "Prism Console", "Midnight Monitor", "Royal Dashboard", "Legendary HUD"],
+                    unlocks: [0, 1, 2, 5, 8, 11, 14, 17, 20, 24, 28, 32, 36, 40, 45, 50, 60, 75, 100, 150]
+                }
+            };
+            const skinHues = [190, 345, 105, 45, 275, 200, 325, 155, 25, 240, 300, 10, 215, 65, 135, 225, 15, 170, 285, 55];
+            const skinCatalog = {};
+            for (const [category, info] of Object.entries(skinCategoryInfo)) {
+                const hueOffset = category === "snake" ? 0 : category === "board" ? 28 : category === "bead" ? 58 : 88;
+                skinCatalog[category] = info.names.map((name, index) => {
+                    const hue = (skinHues[index] + hueOffset) % 360;
+                    let colors;
+                    if (category === "board") {
+                        colors = {
+                            base: `hsl(${hue} 42% 8%)`,
+                            grid: `hsla(${hue} 72% 68% / 0.15)`,
+                            border: `hsl(${hue} 82% 55%)`,
+                            glow: `hsla(${hue} 90% 55% / 0.22)`,
+                            accent: `hsl(${hue} 95% 70%)`
+                        };
+                    } else if (category === "snake") {
+                        colors = {
+                            head: `hsl(${hue} 100% 78%)`,
+                            body: `hsl(${hue} 88% 55%)`,
+                            tail: `hsl(${hue} 74% 38%)`,
+                            glow: `hsl(${hue} 100% 64%)`
+                        };
+                    } else if (category === "bead") {
+                        colors = {
+                            fill: `hsl(${hue} 100% 65%)`,
+                            highlight: `hsl(${hue} 100% 88%)`,
+                            glow: `hsl(${hue} 100% 58%)`
+                        };
+                    } else {
+                        colors = {
+                            background: `hsl(${hue} 45% 13%)`,
+                            border: `hsl(${hue} 80% 55%)`,
+                            accent: `hsl(${hue} 100% 70%)`
+                        };
+                    }
+                    return {
+                        id: `${category}-${index}`,
+                        name,
+                        requiredMatches: info.unlocks[index],
+                        priceSnoins: info.unlocks[index] === 0
+                            ? 0
+                            : Math.ceil((25 + info.unlocks[index] * 1.5) / 5) * 5,
+                        colors
+                    };
+                });
+            }
+            const equippedSkinIds = {
+                board: "board-0",
+                snake: "snake-0",
+                bead: "bead-0",
+                scoreboard: "scoreboard-0"
+            };
+            const ownedSkinIds = new Set();
+            let equippedSkins = {};
+            let activeSkinCategory = "snake";
+            let selectedSkinId = "";
+            let cellSize = 1;
+            let botCellSize = 1;
+            let score = 0;
+            let highScore = 0;
+            let matchesPlayed = 0;
+            let beadsCollected = 0;
+            let beadsCollectedThisRun = 0;
+            let matchesWon = 0;
+            let matchesLost = 0;
+            let snoins = 0;
+            let dailyMissionState = { date: "", progress: {}, completed: [] };
+            let dailyChallengeState = { streak: 0, lastCompletedDate: "", scoresByDate: {} };
+            let activeDailyChallengeDate = "";
+            let activeDailyChallengeRule = null;
+            let dailyChallengeRecorded = false;
+            let missionNotificationTimeout = null;
+            const missionNotificationQueue = [];
+            let matchRecorded = false;
+            let matchOutcomeRecorded = false;
+            let gameMode = "practice";
+            let matchDifficulty = "medium";
+            let snake = [];
+            let direction = { x: 1, y: 0 };
+            let nextDirection = { x: 1, y: 0 };
+            let food = { x: 12, y: 12 };
+            let gameRunning = false;
+            let lastStep = 0;
+            let stepInterval = 125;
+            let pulse = 0;
+            let particles = [];
+            let botSnake = [];
+            let botDirection = { x: 1, y: 0 };
+            let botFood = { x: 12, y: 12 };
+            let botScore = 0;
+            let botTargetScore = 0;
+            let botRunning = false;
+            let botLastStep = 0;
+            let botStepInterval = 72;
+            let botPulse = 0;
+            let matchTimerDeadline = 0;
+            let tutorialActive = false;
+            let tutorialStage = "";
+            let currentLearningLesson = "";
+            let difficultyReturnToLesson = false;
+            let dailyChallengeReturnToLesson = false;
+            let dailyMissionsReturnToLesson = false;
+            let tutorialMoveIndex = 0;
+            let tutorialFoodCount = 0;
+            let tutorialDialogAction = null;
+            const tutorialMoves = [
+                { x: 0, y: 1, key: "DOWN ARROW or S" },
+                { x: -1, y: 0, key: "LEFT ARROW or A" },
+                { x: 0, y: -1, key: "UP ARROW or W" },
+                { x: 1, y: 0, key: "RIGHT ARROW or D" },
+                { x: 0, y: 1, key: "DOWN ARROW or S" }
+            ];
+
+            try {
+                highScore = Number(localStorage.getItem("hungry_snake_highscore")) || 0;
+            } catch (error) {
+                console.warn("Could not read the saved high score.", error);
+            }
+            try {
+                const savedMatches = Number(localStorage.getItem("hungry_snake_matches_played"));
+                if (Number.isSafeInteger(savedMatches) && savedMatches >= 0) {
+                    matchesPlayed = savedMatches;
+                }
+            } catch (error) {
+                console.warn("Could not read the saved match count.", error);
+            }
+            try {
+                const savedProgress = JSON.parse(localStorage.getItem("hungry_snake_progress_stats") || "{}");
+                if (savedProgress && typeof savedProgress === "object") {
+                    if (Number.isSafeInteger(savedProgress.beadsCollected) && savedProgress.beadsCollected >= 0) {
+                        beadsCollected = savedProgress.beadsCollected;
+                    }
+                    if (Number.isSafeInteger(savedProgress.matchesWon) && savedProgress.matchesWon >= 0) {
+                        matchesWon = savedProgress.matchesWon;
+                    }
+                    if (Number.isSafeInteger(savedProgress.matchesLost) && savedProgress.matchesLost >= 0) {
+                        matchesLost = savedProgress.matchesLost;
+                    }
+                }
+            } catch (error) {
+                console.warn("Could not read saved progress stats.", error);
+            }
+            initializeDailyMissionCards();
+            loadEconomy();
+            loadDailyChallengeState();
+            loadEquippedSkins();
+            highScoreEl.textContent = String(highScore);
+            renderProgress();
+            renderDailyMissions();
+            applyEquippedSkins();
+
+            function loadEquippedSkins() {
+                try {
+                    const saved = JSON.parse(localStorage.getItem("hungry_snake_equipped_skins") || "{}");
+                    for (const category of Object.keys(skinCategoryInfo)) {
+                        const skin = skinCatalog[category].find(entry =>
+                            entry.id === saved[category] &&
+                            (entry.requiredMatches <= matchesPlayed || ownedSkinIds.has(entry.id))
+                        );
+                        if (skin) equippedSkinIds[category] = skin.id;
+                    }
+                } catch (error) {
+                    console.warn("Could not read the saved skins.", error);
+                }
+                for (const category of Object.keys(skinCategoryInfo)) {
+                    equippedSkins[category] = skinCatalog[category].find(skin => skin.id === equippedSkinIds[category]);
+                }
+            }
+
+            function getSkinSwatchStyle(category, skin) {
+                const colors = skin.colors;
+                if (category === "board") {
+                    return `linear-gradient(135deg, ${colors.base}, ${colors.border})`;
+                }
+                if (category === "snake") {
+                    return `linear-gradient(90deg, ${colors.tail}, ${colors.body}, ${colors.head})`;
+                }
+                if (category === "bead") {
+                    return `radial-gradient(circle at 35% 30%, ${colors.highlight}, ${colors.fill} 55%, ${colors.glow})`;
+                }
+                return `linear-gradient(135deg, ${colors.background}, ${colors.accent})`;
+            }
+
+            function isSkinUnlocked(skin) {
+                return skin.requiredMatches <= matchesPlayed || ownedSkinIds.has(skin.id);
+            }
+
+            function applyEquippedSkins() {
+                const rootStyle = document.documentElement.style;
+                const board = equippedSkins.board;
+                const previewSkins = { ...equippedSkins };
+                const selectedPreviewSkin = skinCatalog[activeSkinCategory].find(skin => skin.id === selectedSkinId);
+                if (selectedPreviewSkin) previewSkins[activeSkinCategory] = selectedPreviewSkin;
+                const previewBoard = previewSkins.board;
+                const previewSnake = previewSkins.snake;
+                const previewBead = previewSkins.bead;
+                const previewScoreboard = previewSkins.scoreboard;
+                const scoreboard = equippedSkins.scoreboard;
+                rootStyle.setProperty("--skin-score-background", scoreboard.colors.background);
+                rootStyle.setProperty("--skin-score-border", scoreboard.colors.border);
+                rootStyle.setProperty("--skin-score-accent", scoreboard.colors.accent);
+                for (const targetCanvas of [canvas, botCanvas]) {
+                    targetCanvas.style.backgroundColor = board.colors.base;
+                    targetCanvas.style.borderColor = board.colors.border;
+                    targetCanvas.style.boxShadow = `0 0 30px ${board.colors.glow}`;
+                }
+                const previewStyles = {
+                    board: {
+                        backgroundColor: previewBoard.colors.base,
+                        backgroundImage: `linear-gradient(${previewBoard.colors.grid} 1px, transparent 1px), linear-gradient(90deg, ${previewBoard.colors.grid} 1px, transparent 1px)`,
+                        borderColor: previewBoard.colors.border,
+                        boxShadow: `0 0 20px ${previewBoard.colors.glow}`
+                    },
+                    snake: {
+                        backgroundColor: "#0d0f22",
+                        backgroundImage: "none",
+                        borderColor: previewSnake.colors.glow,
+                        boxShadow: `0 0 20px ${previewSnake.colors.glow}`
+                    },
+                    bead: {
+                        backgroundColor: "#0d0f22",
+                        backgroundImage: "none",
+                        borderColor: previewBead.colors.glow,
+                        boxShadow: `0 0 20px ${previewBead.colors.glow}`
+                    },
+                    scoreboard: {
+                        backgroundColor: "#0d0f22",
+                        backgroundImage: "none",
+                        borderColor: previewScoreboard.colors.border,
+                        boxShadow: `0 0 20px ${previewScoreboard.colors.border}`
+                    }
+                };
+                const previewStyle = previewStyles[activeSkinCategory];
+                skinPreview.dataset.category = activeSkinCategory;
+                skinPreview.setAttribute("aria-label", `${skinCategoryInfo[activeSkinCategory].label} preview: ${previewSkins[activeSkinCategory].name}`);
+                skinPreview.style.backgroundColor = previewStyle.backgroundColor;
+                skinPreview.style.backgroundImage = previewStyle.backgroundImage;
+                skinPreview.style.borderColor = previewStyle.borderColor;
+                skinPreview.style.boxShadow = previewStyle.boxShadow;
+                skinPreview.querySelectorAll(".skin-preview-segment").forEach(segment => {
+                    segment.style.setProperty("--skin-segment-color", previewSnake.colors.body);
+                });
+                skinPreview.querySelector(".skin-preview-segment.head").style.setProperty("--skin-segment-color", previewSnake.colors.head);
+                const previewBeadElement = skinPreview.querySelector(".skin-preview-bead");
+                previewBeadElement.style.background = `radial-gradient(circle at 35% 30%, ${previewBead.colors.highlight}, ${previewBead.colors.fill} 55%, ${previewBead.colors.glow})`;
+                previewBeadElement.style.boxShadow = `0 0 20px ${previewBead.colors.glow}`;
+                skinPreview.querySelectorAll(".skin-preview-score .hud-card").forEach(card => {
+                    card.style.backgroundColor = previewScoreboard.colors.background;
+                    card.style.borderColor = previewScoreboard.colors.border;
+                    card.querySelector(".hud-val").style.color = previewScoreboard.colors.accent;
+                });
+                const previewLabels = {
+                    board: "Previewing board",
+                    snake: "Previewing snake",
+                    bead: "Previewing bead",
+                    scoreboard: "Previewing scoreboard"
+                };
+                skinPreviewName.textContent = `${previewLabels[activeSkinCategory]}: ${previewSkins[activeSkinCategory].name}`;
+            }
+
+            function renderSkinCategory() {
+                const info = skinCategoryInfo[activeSkinCategory];
+                const skins = skinCatalog[activeSkinCategory];
+                skinCatalogTitle.textContent = info.label;
+                skinCategoryTabs.replaceChildren();
+                for (const [category, categoryInfo] of Object.entries(skinCategoryInfo)) {
+                    const tab = document.createElement("button");
+                    tab.type = "button";
+                    tab.className = `skin-category-tab${category === activeSkinCategory ? " active" : ""}`;
+                    tab.textContent = categoryInfo.label;
+                    tab.setAttribute("aria-pressed", String(category === activeSkinCategory));
+                    tab.addEventListener("click", () => {
+                        activeSkinCategory = category;
+                        selectedSkinId = equippedSkins[category].id;
+                        renderSkinCategory();
+                    });
+                    skinCategoryTabs.append(tab);
+                }
+
+                skinCatalogGrid.replaceChildren();
+                for (const skin of skins) {
+                    const locked = !isSkinUnlocked(skin);
+                    const tile = document.createElement("button");
+                    tile.type = "button";
+                    tile.className = "skin-tile";
+                    if (skin.id === selectedSkinId) tile.classList.add("selected");
+                    if (skin.id === equippedSkins[activeSkinCategory].id) tile.classList.add("equipped");
+                    tile.setAttribute("aria-label", `${skin.name}${locked
+                        ? `, locked, play ${skin.requiredMatches - matchesPlayed} more matches or buy for ${skin.priceSnoins} Snoins`
+                        : ""}`);
+                    const swatch = document.createElement("span");
+                    swatch.className = "skin-tile-preview";
+                    swatch.style.background = getSkinSwatchStyle(activeSkinCategory, skin);
+                    tile.append(swatch);
+                    const name = document.createElement("span");
+                    name.className = "skin-tile-name";
+                    name.textContent = skin.name;
+                    tile.append(name);
+                    if (locked) {
+                        const price = document.createElement("span");
+                        price.className = "skin-tile-price";
+                        price.textContent = `${skin.priceSnoins} Snoins`;
+                        tile.append(price);
+                        const lock = document.createElement("span");
+                        lock.className = "skin-lock";
+                        lock.setAttribute("aria-hidden", "true");
+                        lock.textContent = "🔒";
+                        tile.append(lock);
+                    }
+                    tile.addEventListener("click", () => {
+                        selectedSkinId = skin.id;
+                        renderSkinCategory();
+                    });
+                    skinCatalogGrid.append(tile);
+                }
+                showSkinDetails();
+                applyEquippedSkins();
+            }
+
+            function showSkinDetails() {
+                const skin = skinCatalog[activeSkinCategory].find(entry => entry.id === selectedSkinId);
+                if (!skin) {
+                    skinUnlockPanel.classList.add("hidden");
+                    return;
+                }
+                const isEquipped = equippedSkins[activeSkinCategory].id === skin.id;
+                const isUnlocked = isSkinUnlocked(skin);
+                const isOwnedWithMatches = skin.requiredMatches <= matchesPlayed;
+                skinUnlockPanel.classList.remove("hidden");
+                skinSelectedName.textContent = `${skin.name}${isEquipped ? " (Equipped)" : ""}`;
+                if (isUnlocked) {
+                    skinMatchRequirement.textContent = isOwnedWithMatches
+                        ? skin.requiredMatches === 0
+                            ? "Available as a free starter skin."
+                            : `Unlocked through matches (${matchesPlayed} / ${skin.requiredMatches}).`
+                        : `Purchased for ${skin.priceSnoins} Snoins.`;
+                } else {
+                    skinMatchRequirement.textContent =
+                        `Free: play ${skin.requiredMatches - matchesPlayed} more matches. Or buy now for ${skin.priceSnoins} Snoins (you have ${snoins}).`;
+                }
+                skinUnlockState.classList.toggle("unlocked", isUnlocked);
+                skinUnlockState.textContent = isUnlocked ? "✓ Owned" : "🔒 Locked";
+                skinEquipButton.disabled = isEquipped || (!isUnlocked && snoins < skin.priceSnoins);
+                skinEquipButton.textContent = isEquipped
+                    ? "Equipped"
+                    : isUnlocked
+                        ? "Equip"
+                        : `Buy for ${skin.priceSnoins} Snoins`;
+            }
+
+            skinEquipButton.addEventListener("click", () => {
+                const skin = skinCatalog[activeSkinCategory].find(entry => entry.id === selectedSkinId);
+                if (!skin) return;
+                if (!isSkinUnlocked(skin)) {
+                    if (snoins < skin.priceSnoins) return;
+                    snoins -= skin.priceSnoins;
+                    ownedSkinIds.add(skin.id);
+                    if (!saveEconomy()) {
+                        snoins += skin.priceSnoins;
+                        ownedSkinIds.delete(skin.id);
+                        renderSnoins();
+                        skinUnlockState.textContent = "Could not save your purchase. No Snoins were spent.";
+                        return;
+                    }
+                    renderSnoins();
+                    renderSkinCategory();
+                    return;
+                }
+                equippedSkinIds[activeSkinCategory] = skin.id;
+                equippedSkins[activeSkinCategory] = skin;
+                try {
+                    localStorage.setItem("hungry_snake_equipped_skins", JSON.stringify(equippedSkinIds));
+                } catch (error) {
+                    console.warn("Could not save the equipped skins.", error);
+                }
+                applyEquippedSkins();
+                renderSkinCategory();
+            });
+
+            function updateMatchTimer(remainingMs) {
+                const remainingSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
+                const minutes = Math.floor(remainingSeconds / 60);
+                const seconds = remainingSeconds % 60;
+                matchTimerEl.textContent = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+                matchTimerCard.classList.toggle("urgent", remainingSeconds <= 15);
+            }
+
+            function renderProgress() {
+                matchesPlayedEl.textContent = String(matchesPlayed);
+                beadsCollectedEl.textContent = String(beadsCollected);
+                matchesWonEl.textContent = String(matchesWon);
+                matchesLostEl.textContent = String(matchesLost);
+            }
+
+            function getLocalDateKey() {
+                const now = new Date();
+                return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+            }
+
+            function getDailyChallengeDateKey() {
+                return new Date().toISOString().slice(0, 10);
+            }
+
+            function isDailyChallengeDate(value) {
+                return typeof value === "string" &&
+                    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+                    !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+            }
+
+            function getUtcDayNumber(dateKey) {
+                const [year, month, day] = dateKey.split("-").map(Number);
+                return Math.floor(Date.UTC(year, month - 1, day) / 86400000);
+            }
+
+            function getDailyChallengeRule(dateKey = getDailyChallengeDateKey()) {
+                const dayNumber = getUtcDayNumber(dateKey);
+                const ruleIndex = ((dayNumber % dailyChallengeRules.length) + dailyChallengeRules.length) %
+                    dailyChallengeRules.length;
+                return dailyChallengeRules[ruleIndex];
+            }
+
+            function loadDailyChallengeState() {
+                try {
+                    const saved = JSON.parse(localStorage.getItem(dailyChallengeStorageKey) || "null");
+                    if (!saved || typeof saved !== "object") return;
+                    const scoresByDate = {};
+                    if (saved.scoresByDate && typeof saved.scoresByDate === "object" &&
+                        !Array.isArray(saved.scoresByDate)) {
+                        for (const [date, entries] of Object.entries(saved.scoresByDate)) {
+                            if (!isDailyChallengeDate(date) || !Array.isArray(entries)) continue;
+                            scoresByDate[date] = entries
+                                .filter(entry => entry && Number.isSafeInteger(entry.score) && entry.score >= 0 &&
+                                    Number.isSafeInteger(entry.beads) && entry.beads >= 0)
+                                .map(entry => ({ score: entry.score, beads: entry.beads }))
+                                .sort((a, b) => b.score - a.score || b.beads - a.beads)
+                                .slice(0, 5);
+                        }
+                    }
+                    const lastCompletedDate = isDailyChallengeDate(saved.lastCompletedDate)
+                        ? saved.lastCompletedDate
+                        : "";
+                    dailyChallengeState = {
+                        streak: lastCompletedDate && Number.isSafeInteger(saved.streak) && saved.streak > 0
+                            ? saved.streak
+                            : 0,
+                        lastCompletedDate,
+                        scoresByDate
+                    };
+                } catch (error) {
+                    console.warn("Could not read the Daily Challenge streak and leaderboard.", error);
+                }
+            }
+
+            function saveDailyChallengeState() {
+                try {
+                    const dates = Object.keys(dailyChallengeState.scoresByDate).sort();
+                    while (dates.length > 30) {
+                        delete dailyChallengeState.scoresByDate[dates.shift()];
+                    }
+                    localStorage.setItem(dailyChallengeStorageKey, JSON.stringify(dailyChallengeState));
+                } catch (error) {
+                    console.warn("Could not save the Daily Challenge streak and leaderboard.", error);
+                }
+            }
+
+            function getCurrentDailyChallengeStreak() {
+                if (!dailyChallengeState.lastCompletedDate || dailyChallengeState.streak < 1) return 0;
+                const daysSinceCompletion = getUtcDayNumber(getDailyChallengeDateKey()) -
+                    getUtcDayNumber(dailyChallengeState.lastCompletedDate);
+                return daysSinceCompletion >= 0 && daysSinceCompletion <= 1
+                    ? dailyChallengeState.streak
+                    : 0;
+            }
+
+            function recordDailyChallengeResult(date, finalScore, beads) {
+                if (dailyChallengeRecorded) return;
+                dailyChallengeRecorded = true;
+                const entries = dailyChallengeState.scoresByDate[date] || [];
+                entries.push({ score: finalScore, beads });
+                entries.sort((a, b) => b.score - a.score || b.beads - a.beads);
+                dailyChallengeState.scoresByDate[date] = entries.slice(0, 5);
+
+                const lastDate = dailyChallengeState.lastCompletedDate;
+                if (!lastDate || date > lastDate) {
+                    const daysSinceLastCompletion = lastDate
+                        ? getUtcDayNumber(date) - getUtcDayNumber(lastDate)
+                        : 0;
+                    dailyChallengeState.streak = daysSinceLastCompletion === 1
+                        ? dailyChallengeState.streak + 1
+                        : 1;
+                    dailyChallengeState.lastCompletedDate = date;
+                }
+                saveDailyChallengeState();
+                renderDailyChallengeScreen();
+            }
+
+            function renderDailyChallengeScreen() {
+                const date = getDailyChallengeDateKey();
+                const rule = getDailyChallengeRule(date);
+                dailyChallengeDateEl.textContent = `UTC date: ${date}`;
+                dailyChallengeRuleEl.textContent =
+                    `${rule.name}: start at ${rule.startSpeed} ms per move; movement speeds up as you collect beads.`;
+                const streak = getCurrentDailyChallengeStreak();
+                dailyChallengeStreakEl.textContent = `${streak} ${streak === 1 ? "day" : "days"}`;
+
+                dailyChallengeLeaderboardEl.replaceChildren();
+                const entries = dailyChallengeState.scoresByDate[date] || [];
+                if (entries.length === 0) {
+                    const empty = document.createElement("li");
+                    empty.textContent = "No runs recorded today. Set the first score!";
+                    dailyChallengeLeaderboardEl.append(empty);
+                    return;
+                }
+                entries.forEach((entry, index) => {
+                    const row = document.createElement("li");
+                    row.textContent = `#${index + 1} — ${entry.score} points (${entry.beads} beads)`;
+                    dailyChallengeLeaderboardEl.append(row);
+                });
+            }
+
+            function createDailyMissionState(date = getLocalDateKey()) {
+                const progress = {};
+                for (const mission of dailyMissionDefinitions) progress[mission.id] = 0;
+                return { date, progress, completed: [], claimed: [] };
+            }
+
+            function initializeDailyMissionCards() {
+                dailyMissionListEl.replaceChildren();
+                for (const mission of dailyMissionDefinitions) {
+                    const card = document.createElement("article");
+                    card.className = "daily-mission-card";
+                    card.id = `daily-mission-card-${mission.id}`;
+
+                    const title = document.createElement("strong");
+                    title.className = "daily-mission-title";
+                    title.id = `daily-mission-title-${mission.id}`;
+                    title.textContent = mission.title;
+
+                    const description = document.createElement("p");
+                    description.className = "daily-mission-description";
+                    description.textContent = mission.description;
+
+                    const progressRow = document.createElement("div");
+                    progressRow.className = "daily-mission-progress-row";
+                    const count = document.createElement("span");
+                    count.id = `daily-mission-count-${mission.id}`;
+                    progressRow.append(count);
+
+                    const reward = document.createElement("span");
+                    reward.className = "daily-mission-reward";
+                    reward.append("Reward: ");
+                    const rewardIcon = document.createElement("img");
+                    rewardIcon.className = "snoins-icon";
+                    rewardIcon.src = "Golden Serpent Coin Emblem.png";
+                    rewardIcon.alt = "";
+                    reward.append(rewardIcon, ` +${mission.reward} Snoins`);
+                    progressRow.append(reward);
+
+                    const track = document.createElement("div");
+                    track.className = "daily-mission-track";
+                    track.id = `daily-mission-progress-${mission.id}`;
+                    track.setAttribute("role", "progressbar");
+                    track.setAttribute("aria-labelledby", title.id);
+                    track.setAttribute("aria-valuemin", "0");
+                    track.setAttribute("aria-valuemax", String(mission.runGoal || mission.target));
+                    track.setAttribute("aria-valuenow", "0");
+
+                    const fill = document.createElement("div");
+                    fill.className = "daily-mission-fill";
+                    fill.id = `daily-mission-fill-${mission.id}`;
+                    track.append(fill);
+
+                    const state = document.createElement("p");
+                    state.className = "daily-mission-state";
+                    state.id = `daily-mission-state-${mission.id}`;
+
+                    const claimButton = document.createElement("button");
+                    claimButton.type = "button";
+                    claimButton.className = "daily-mission-claim hidden";
+                    claimButton.id = `daily-mission-claim-${mission.id}`;
+                    claimButton.addEventListener("click", () => claimDailyMission(mission.id, claimButton));
+
+                    card.append(title, description, progressRow, track, state, claimButton);
+                    dailyMissionListEl.append(card);
+                }
+            }
+
+            function loadEconomy() {
+                dailyMissionState = createDailyMissionState();
+                try {
+                    const savedEconomy = JSON.parse(localStorage.getItem(economyStorageKey) || "null");
+                    if (savedEconomy && typeof savedEconomy === "object") {
+                        if (Number.isSafeInteger(savedEconomy.snoins) && savedEconomy.snoins >= 0) {
+                            snoins = savedEconomy.snoins;
+                        }
+                        if (Array.isArray(savedEconomy.ownedSkinIds)) {
+                            for (const category of Object.keys(skinCatalog)) {
+                                for (const skin of skinCatalog[category]) {
+                                    if (savedEconomy.ownedSkinIds.includes(skin.id)) ownedSkinIds.add(skin.id);
+                                }
+                            }
+                        }
+                        const savedMissions = savedEconomy.dailyMissions;
+                        if (savedMissions && typeof savedMissions === "object" &&
+                            typeof savedMissions.date === "string") {
+                            dailyMissionState = createDailyMissionState(savedMissions.date);
+                            for (const mission of dailyMissionDefinitions) {
+                                const progress = savedMissions.progress && savedMissions.progress[mission.id];
+                                if (Number.isSafeInteger(progress) && progress >= 0) {
+                                    dailyMissionState.progress[mission.id] = Math.min(progress, mission.target);
+                                }
+                            }
+                            if (Array.isArray(savedMissions.completed)) {
+                                dailyMissionState.completed = dailyMissionDefinitions
+                                    .filter(mission => savedMissions.completed.includes(mission.id) &&
+                                        dailyMissionState.progress[mission.id] >= mission.target)
+                                    .map(mission => mission.id);
+                            }
+                            dailyMissionState.claimed = Array.isArray(savedMissions.claimed)
+                                ? dailyMissionState.completed.filter(missionId =>
+                                    savedMissions.claimed.includes(missionId))
+                                : [...dailyMissionState.completed];
+                        }
+                    }
+                } catch (error) {
+                    console.warn("Could not read saved Snoins and daily missions.", error);
+                }
+                ensureDailyMissionsCurrent();
+                renderSnoins();
+            }
+
+            function ensureDailyMissionsCurrent() {
+                if (dailyMissionState.date === getLocalDateKey()) return;
+                dailyMissionState = createDailyMissionState();
+                saveEconomy();
+            }
+
+            function saveEconomy() {
+                try {
+                    localStorage.setItem(economyStorageKey, JSON.stringify({
+                        snoins,
+                        dailyMissions: dailyMissionState,
+                        ownedSkinIds: Array.from(ownedSkinIds)
+                    }));
+                    return true;
+                } catch (error) {
+                    console.warn("Could not save Snoins and daily missions.", error);
+                    return false;
+                }
+            }
+
+            function renderSnoins() {
+                const balance = String(snoins);
+                snoinsBalanceEl.textContent = balance;
+                snoinsHudBalanceEl.textContent = balance;
+                dailyMissionsSnoinsEl.textContent = balance;
+            }
+
+            function renderDailyMissions() {
+                ensureDailyMissionsCurrent();
+                let completedCount = 0;
+                for (const mission of dailyMissionDefinitions) {
+                    const progress = dailyMissionState.progress[mission.id];
+                    const isComplete = dailyMissionState.completed.includes(mission.id);
+                    if (isComplete) completedCount += 1;
+                    const displayTarget = mission.runGoal || mission.target;
+                    const displayProgress = mission.runGoal && !isComplete ? 0 : progress;
+                    const visibleProgress = mission.runGoal && isComplete ? displayTarget : displayProgress;
+                    const card = document.getElementById(`daily-mission-card-${mission.id}`);
+                    const count = document.getElementById(`daily-mission-count-${mission.id}`);
+                    const track = document.getElementById(`daily-mission-progress-${mission.id}`);
+                    const fill = document.getElementById(`daily-mission-fill-${mission.id}`);
+                    const state = document.getElementById(`daily-mission-state-${mission.id}`);
+                    const claimButton = document.getElementById(`daily-mission-claim-${mission.id}`);
+                    const isClaimed = dailyMissionState.claimed.includes(mission.id);
+                    card.classList.toggle("completed", isComplete);
+                    count.textContent = `${visibleProgress} / ${displayTarget}`;
+                    track.setAttribute("aria-valuenow", String(visibleProgress));
+                    fill.style.width = `${(visibleProgress / displayTarget) * 100}%`;
+                    state.classList.remove("claim-error");
+                    state.removeAttribute("role");
+                    state.textContent = isComplete
+                        ? isClaimed
+                            ? "Reward claimed."
+                            : `Complete! Claim your +${mission.reward} Snoins reward.`
+                        : mission.runGoal
+                            ? `Reach ${mission.runGoal} ${mission.runGoalUnit} in one run`
+                            : `${mission.target - progress} more to complete`;
+                    claimButton.classList.toggle("hidden", !isComplete || isClaimed);
+                    claimButton.disabled = !isComplete || isClaimed;
+                    claimButton.textContent = `Claim +${mission.reward} Snoins`;
+                    claimButton.setAttribute("aria-label", `Claim ${mission.reward} Snoins for ${mission.title}`);
+                }
+                dailyMissionsSummaryEl.textContent = `${completedCount}/${dailyMissionDefinitions.length}`;
+            }
+
+            function animateMissionReward(startRect, reward) {
+                if (typeof window.matchMedia === "function" &&
+                    window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+                const targetRect = dailyMissionsSnoinsEl.getBoundingClientRect();
+                const startX = startRect.left + startRect.width / 2;
+                const startY = startRect.top + startRect.height / 2;
+                const targetX = targetRect.left + targetRect.width / 2;
+                const targetY = targetRect.top + targetRect.height / 2;
+                const flight = document.createElement("div");
+                flight.className = "reward-flight";
+                flight.setAttribute("aria-hidden", "true");
+                flight.style.left = `${startX}px`;
+                flight.style.top = `${startY}px`;
+                const icon = document.createElement("img");
+                icon.className = "snoins-icon";
+                icon.src = "Golden Serpent Coin Emblem.png";
+                icon.alt = "";
+                const amount = document.createElement("span");
+                amount.textContent = `+${reward} Snoins`;
+                flight.append(icon, amount);
+                document.body.append(flight);
+
+                if (typeof flight.animate !== "function") {
+                    flight.remove();
+                    return;
+                }
+                const animation = flight.animate([
+                    {
+                        left: `${startX}px`,
+                        top: `${startY}px`,
+                        opacity: 0,
+                        transform: "translate(-50%, -50%) scale(0.65)"
+                    },
+                    {
+                        left: `${startX}px`,
+                        top: `${startY}px`,
+                        opacity: 1,
+                        transform: "translate(-50%, -50%) scale(1.05)",
+                        offset: 0.2
+                    },
+                    {
+                        left: `${targetX}px`,
+                        top: `${targetY}px`,
+                        opacity: 0.15,
+                        transform: "translate(-50%, -50%) scale(0.4)"
+                    }
+                ], { duration: 850, easing: "cubic-bezier(0.22, 0.8, 0.25, 1)" });
+                animation.onfinish = () => flight.remove();
+                animation.oncancel = () => flight.remove();
+                if (typeof dailyMissionsSnoinsEl.animate === "function") {
+                    const normalColor = getComputedStyle(dailyMissionsSnoinsEl).color;
+                    dailyMissionsSnoinsEl.animate([
+                        { transform: "scale(1)", color: normalColor },
+                        { transform: "scale(1.3)", color: "#ffe39a", offset: 0.45 },
+                        { transform: "scale(1)", color: normalColor }
+                    ], { duration: 500, easing: "ease-out" });
+                }
+            }
+
+            function claimDailyMission(missionId, button) {
+                ensureDailyMissionsCurrent();
+                const mission = dailyMissionDefinitions.find(entry => entry.id === missionId);
+                if (!mission || !dailyMissionState.completed.includes(mission.id) ||
+                    dailyMissionState.claimed.includes(mission.id)) return;
+
+                const startRect = button.getBoundingClientRect();
+                dailyMissionState.claimed.push(mission.id);
+                snoins += mission.reward;
+                if (!saveEconomy()) {
+                    snoins -= mission.reward;
+                    dailyMissionState.claimed = dailyMissionState.claimed.filter(id => id !== mission.id);
+                    renderSnoins();
+                    renderDailyMissions();
+                    const state = document.getElementById(`daily-mission-state-${mission.id}`);
+                    state.textContent = "Could not save the reward claim. No Snoins were added.";
+                    state.setAttribute("role", "alert");
+                    state.classList.add("claim-error");
+                    return;
+                }
+                renderSnoins();
+                renderDailyMissions();
+                animateMissionReward(startRect, mission.reward);
+            }
+
+            function showNextMissionNotification() {
+                if (missionNotificationTimeout !== null || missionNotificationQueue.length === 0) return;
+                const mission = missionNotificationQueue.shift();
+                missionNotificationName.textContent = mission.title;
+                missionNotificationReward.textContent = `Visit Daily Missions to claim +${mission.reward} Snoins`;
+                missionNotification.classList.remove("hidden");
+                missionNotificationTimeout = window.setTimeout(() => {
+                    missionNotification.classList.add("hidden");
+                    missionNotificationTimeout = null;
+                    showNextMissionNotification();
+                }, 3000);
+            }
+
+            function queueMissionNotification(mission) {
+                missionNotificationQueue.push(mission);
+                snoinsAnnouncement.textContent =
+                    `Daily mission complete: ${mission.title}. Claim ${mission.reward} Snoins from Daily Missions.`;
+                showNextMissionNotification();
+            }
+
+            function clearMissionNotifications() {
+                missionNotificationQueue.length = 0;
+                if (missionNotificationTimeout !== null) {
+                    window.clearTimeout(missionNotificationTimeout);
+                    missionNotificationTimeout = null;
+                }
+                missionNotification.classList.add("hidden");
+            }
+
+            function updateDailyMission(missionId, amount = 1) {
+                ensureDailyMissionsCurrent();
+                const mission = dailyMissionDefinitions.find(entry => entry.id === missionId);
+                if (!mission || dailyMissionState.completed.includes(mission.id)) return;
+
+                dailyMissionState.progress[mission.id] = Math.min(
+                    mission.target,
+                    dailyMissionState.progress[mission.id] + amount
+                );
+                if (dailyMissionState.progress[mission.id] >= mission.target) {
+                    dailyMissionState.completed.push(mission.id);
+                    queueMissionNotification(mission);
+                }
+                saveEconomy();
+                renderDailyMissions();
+            }
+
+            function saveProgressStats() {
+                try {
+                    localStorage.setItem("hungry_snake_matches_played", String(matchesPlayed));
+                    localStorage.setItem("hungry_snake_progress_stats", JSON.stringify({
+                        beadsCollected,
+                        matchesWon,
+                        matchesLost
+                    }));
+                } catch (error) {
+                    console.warn("Could not save progress stats.", error);
+                }
+            }
+
+            function closeResetConfirmation() {
+                resetProgressScreen.classList.add("hidden");
+                resetProgressOpenButton.focus();
+            }
+
+            function resetSavedProgress() {
+                try {
+                    for (const key of [
+                        "hungry_snake_highscore",
+                        "hungry_snake_matches_played",
+                        "hungry_snake_progress_stats",
+                        "hungry_snake_equipped_skins",
+                        economyStorageKey,
+                        dailyChallengeStorageKey
+                    ]) {
+                        localStorage.removeItem(key);
+                    }
+                } catch (error) {
+                    console.error("Could not reset all saved progress.", error);
+                    resetProgressError.textContent = "Could not reset saved progress. Please try again.";
+                    resetProgressError.classList.remove("hidden");
+                    return;
+                }
+
+                highScore = 0;
+                matchesPlayed = 0;
+                beadsCollected = 0;
+                matchesWon = 0;
+                matchesLost = 0;
+                snoins = 0;
+                ownedSkinIds.clear();
+                dailyMissionState = createDailyMissionState();
+                dailyChallengeState = { streak: 0, lastCompletedDate: "", scoresByDate: {} };
+                clearMissionNotifications();
+                score = 0;
+                matchRecorded = false;
+                matchOutcomeRecorded = false;
+                highScoreEl.textContent = "0";
+                scoreEl.textContent = "0";
+                finalScoreEl.textContent = "0";
+                for (const category of Object.keys(skinCategoryInfo)) {
+                    equippedSkinIds[category] = skinCatalog[category][0].id;
+                    equippedSkins[category] = skinCatalog[category][0];
+                }
+                activeSkinCategory = "snake";
+                selectedSkinId = equippedSkins.snake.id;
+                skinUnlockPanel.classList.add("hidden");
+                renderProgress();
+                renderSnoins();
+                renderDailyMissions();
+                applyEquippedSkins();
+                resetProgressScreen.classList.add("hidden");
+                resetProgressError.classList.add("hidden");
+                resetProgressOpenButton.focus();
+            }
+
+            function recordMatchPlayed() {
+                if (gameMode !== "match" || matchRecorded) return;
+                matchRecorded = true;
+                matchesPlayed += 1;
+                renderProgress();
+                saveProgressStats();
+                updateDailyMission("playMatch");
+            }
+
+            function recordMatchOutcome(won) {
+                if (gameMode !== "match" || !matchRecorded || matchOutcomeRecorded) return;
+                matchOutcomeRecorded = true;
+                if (won) matchesWon += 1;
+                else matchesLost += 1;
+                renderProgress();
+                saveProgressStats();
+                if (won) {
+                    updateDailyMission("winMatch");
+                    if (matchDifficulty === "challenging" || matchDifficulty === "legendary") {
+                        updateDailyMission("winHardMatch");
+                    }
+                }
+            }
+
+            function sizeCanvas(targetCanvas, targetContext) {
+                const bounds = targetCanvas.getBoundingClientRect();
+                if (!bounds.width) return 0;
+                const pixelRatio = window.devicePixelRatio || 1;
+                targetCanvas.width = Math.round(bounds.width * pixelRatio);
+                targetCanvas.height = Math.round(bounds.height * pixelRatio);
+                targetContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+                return bounds.width / gridSize;
+            }
+
+            function isPhoneLayout() {
+                return window.matchMedia("(max-width: 767px)").matches;
+            }
+
+            function isSingleBoardMatch() {
+                return gameMode === "match" && isPhoneLayout();
+            }
+
+            function syncMatchPresentation() {
+                if (gameMode !== "match") {
+                    if (botHud.parentElement !== botBoard) botBoard.append(botHud);
+                    playerModeLabel.textContent = gameMode === "dailyChallenge"
+                        ? "DAILY CHALLENGE"
+                        : gameMode === "timeAttack"
+                            ? "TIME ATTACK"
+                            : "PRACTICE";
+                    botTurnScreen.classList.add("hidden");
+                    return;
+                }
+
+                if (isSingleBoardMatch()) {
+                    if (botHud.parentElement !== playerBoard) playerBoard.append(botHud);
+                    playerModeLabel.textContent = botRunning ? "BOT TURN" : "YOUR TURN";
+                    botTurnScreen.classList.add("hidden");
+                } else {
+                    if (botHud.parentElement !== botBoard) botBoard.append(botHud);
+                    playerModeLabel.textContent = "YOU";
+                    botTurnScreen.classList.toggle("hidden", !botRunning);
+                }
+            }
+
+            function resizeCanvas() {
+                syncMatchPresentation();
+                cellSize = sizeCanvas(canvas, ctx);
+                botCellSize = sizeCanvas(botCanvas, botCtx) || botCellSize;
+                draw();
+                if (!botBoard.classList.contains("hidden")) drawBot();
+            }
+
+            function overlapsHud(x, y, targetCanvas, targetCellSize) {
+                const canvasBounds = targetCanvas.getBoundingClientRect();
+                const centerX = canvasBounds.left + (x + 0.5) * targetCellSize;
+                const centerY = canvasBounds.top + (y + 0.5) * targetCellSize;
+                const glowExtent = targetCellSize * 1.15;
+
+                for (const card of targetCanvas.parentElement.querySelectorAll(".hud-card, .board-label")) {
+                    const bounds = card.getBoundingClientRect();
+                    if (centerX + glowExtent > bounds.left &&
+                        centerX - glowExtent < bounds.right &&
+                        centerY + glowExtent > bounds.top &&
+                        centerY - glowExtent < bounds.bottom) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            function findFoodCell(targetSnake, targetCanvas, targetCellSize) {
+                const freeCells = [];
+                for (let y = 0; y < gridSize; y += 1) {
+                    for (let x = 0; x < gridSize; x += 1) {
+                        if (!targetSnake.some(segment => segment.x === x && segment.y === y) &&
+                            !overlapsHud(x, y, targetCanvas, targetCellSize)) {
+                            freeCells.push({ x, y });
+                        }
+                    }
+                }
+                if (freeCells.length === 0) {
+                    return null;
+                }
+                return freeCells[Math.floor(Math.random() * freeCells.length)];
+            }
+
+            function spawnFood() {
+                const nextFood = findFoodCell(snake, canvas, cellSize);
+                if (!nextFood) {
+                    finishGame("You filled the whole board!", "You Win!");
+                    return;
+                }
+                food = nextFood;
+            }
+
+            function showTutorialGuide(title, message, progress, buttonText, action) {
+                tutorialDialogueTitle.textContent = title;
+                tutorialDialogueText.textContent = message;
+                tutorialDialogueProgress.textContent = progress || "";
+                tutorialDialogAction = action || null;
+                if (buttonText) {
+                    tutorialDialogueButton.textContent = buttonText;
+                    tutorialDialogueButton.classList.remove("hidden");
+                } else {
+                    tutorialDialogueButton.classList.add("hidden");
+                }
+                tutorialGuide.classList.remove("hidden", "leaving");
+            }
+
+            function promptTutorialMove() {
+                const move = tutorialMoves[tutorialMoveIndex];
+                const swipeDirection = move.x < 0 ? "left" : move.x > 0 ? "right" : move.y < 0 ? "up" : "down";
+                const controlHint = isPhoneLayout()
+                    ? `a ${swipeDirection} swipe on the board`
+                    : move.key;
+                showTutorialGuide(
+                    "Steering practice",
+                    `Turn the snake using ${controlHint}. Follow the direction shown to complete each practice turn.`,
+                    `Turns completed: ${tutorialMoveIndex} / ${tutorialMoves.length}`
+                );
+            }
+
+            function completeTutorialMove() {
+                tutorialMoveIndex += 1;
+                if (tutorialMoveIndex === tutorialMoves.length) {
+                    gameRunning = false;
+                    tutorialStage = "collect-intro";
+                    tutorialGuide.classList.add("leaving");
+                    window.setTimeout(() => {
+                        if (!tutorialActive || tutorialStage !== "collect-intro") return;
+                        showTutorialGuide(
+                            "Great steering!",
+                            "Now learn about beads. Collect 5 pink beads. Each bead adds 10 points and makes your snake grow by one segment.",
+                            "Next lesson: collect 5 beads",
+                            "Start bead lesson",
+                            beginTutorialCollection
+                        );
+                    }, 650);
+                    return;
+                }
+                promptTutorialMove();
+            }
+
+            function beginTutorialCollection() {
+                tutorialStage = "collect";
+                tutorialFoodCount = 0;
+                tutorialDialogueButton.classList.add("hidden");
+                tutorialDialogueTitle.textContent = "Collect the beads";
+                tutorialDialogueText.textContent = "Steer the snake yourself to find and collect 5 pink beads. Each one is worth 10 points and adds one segment.";
+                tutorialDialogueProgress.textContent = "Beads collected: 0 / 5";
+                spawnFood();
+                gameRunning = true;
+                lastStep = 0;
+                requestAnimationFrame(gameLoop);
+            }
+
+            function finishTutorialCollection() {
+                tutorialStage = "free-play-intro";
+                gameRunning = false;
+                spawnFood();
+                showTutorialGuide(
+                    "You're ready!",
+                    "Collect beads, grow your snake, avoid your own body, and use the edge wraps to keep moving. GOOD LUCK MAKING A HIGH SCORE!!!",
+                    "Tutorial complete",
+                    "Start free play",
+                    beginTutorialFreePlay
+                );
+            }
+
+            function beginTutorialFreePlay() {
+                tutorialStage = "freeplay";
+                tutorialGuide.classList.add("leaving");
+                tutorialDialogueButton.classList.add("hidden");
+                window.setTimeout(() => {
+                    tutorialGuide.classList.add("hidden");
+                    tutorialGuide.classList.remove("leaving");
+                    tutorialActive = false;
+                    tutorialStage = "";
+                    gameContainer.classList.remove("tutorial-mode");
+                    resizeCanvas();
+                    gameRunning = true;
+                    lastStep = 0;
+                    requestAnimationFrame(gameLoop);
+                }, 650);
+            }
+
+            function beginTutorial() {
+                tutorialWarningScreen.classList.add("hidden");
+                startGame("practice");
+                tutorialActive = true;
+                gameContainer.classList.add("tutorial-mode");
+                resizeCanvas();
+                tutorialStage = "movement";
+                tutorialMoveIndex = 0;
+                tutorialFoodCount = 0;
+                food = { x: 20, y: 20 };
+                promptTutorialMove();
+            }
+
+            function showLearningLesson(lessonId) {
+                const lesson = learningLessonContent[lessonId];
+                if (!lesson) return;
+                currentLearningLesson = lessonId;
+                learningLessonTitle.textContent = lesson.title;
+                learningLessonCopy.textContent = lesson.intro;
+                learningLessonPoints.replaceChildren();
+                for (const point of lesson.points) {
+                    const item = document.createElement("li");
+                    item.textContent = point;
+                    learningLessonPoints.append(item);
+                }
+                learningLessonActionButton.textContent = lesson.action;
+                learningOptionsScreen.classList.add("hidden");
+                learningLessonScreen.classList.remove("hidden");
+            }
+
+            function beginSelectedLearningLesson() {
+                if (currentLearningLesson === "match") {
+                    difficultyReturnToLesson = true;
+                    learningLessonScreen.classList.add("hidden");
+                    difficultyScreen.classList.remove("hidden");
+                } else if (currentLearningLesson === "dailyChallenge") {
+                    dailyChallengeReturnToLesson = true;
+                    learningLessonScreen.classList.add("hidden");
+                    dailyChallengeScreen.classList.remove("hidden");
+                    renderDailyChallengeScreen();
+                } else if (currentLearningLesson === "timeAttack") {
+                    startGame("timeAttack");
+                } else if (currentLearningLesson === "missions") {
+                    dailyMissionsReturnToLesson = true;
+                    learningLessonScreen.classList.add("hidden");
+                    dailyMissionsScreen.classList.remove("hidden");
+                    renderDailyMissions();
+                }
+            }
+
+            function spawnBotFood() {
+                const nextFood = findFoodCell(botSnake, botCanvas, botCellSize);
+                if (!nextFood) {
+                    finishBotRound();
+                    return;
+                }
+                botFood = nextFood;
+            }
+
+            function reformSnakeAfterWrap(currentSnake, movement, previousHead) {
+                const isHorizontal = movement.x !== 0;
+                const moveSign = isHorizontal ? movement.x : movement.y;
+                let along = moveSign > 0 ? 0 : gridSize - 1;
+                let across = isHorizontal ? previousHead.y : previousHead.x;
+                let backwardSign = -moveSign;
+                let wrappedFirstRow = false;
+                const reformedSnake = [];
+                const occupied = new Set();
+
+                for (let i = 0; i < currentSnake.length; i += 1) {
+                    reformedSnake.push(isHorizontal
+                        ? { x: along, y: across }
+                        : { x: across, y: along });
+                    occupied.add(`${along},${across}`);
+
+                    let nextAlong = along + backwardSign;
+                    if ((nextAlong < 0 || nextAlong >= gridSize) && !wrappedFirstRow) {
+                        nextAlong = (nextAlong + gridSize) % gridSize;
+                        wrappedFirstRow = true;
+                    }
+                    const nextAlongKey = `${nextAlong},${across}`;
+                    if (nextAlong >= 0 && nextAlong < gridSize && !occupied.has(nextAlongKey)) {
+                        along = nextAlong;
+                    } else if (reformedSnake.length < gridSize * gridSize) {
+                        const nextAcross = (across + 1) % gridSize;
+                        if (occupied.has(`${along},${nextAcross}`)) break;
+                        across = nextAcross;
+                        backwardSign *= -1;
+                    } else {
+                        break;
+                    }
+                }
+                return reformedSnake;
+            }
+
+            function startGame(mode, difficulty = matchDifficulty) {
+                tutorialActive = false;
+                tutorialStage = "";
+                gameContainer.classList.remove("tutorial-mode");
+                tutorialDialogAction = null;
+                tutorialGuide.classList.add("hidden");
+                tutorialGuide.classList.remove("leaving");
+                tutorialWarningScreen.classList.add("hidden");
+                gameMode = mode;
+                activeDailyChallengeDate = mode === "dailyChallenge" ? getDailyChallengeDateKey() : "";
+                activeDailyChallengeRule = mode === "dailyChallenge"
+                    ? getDailyChallengeRule(activeDailyChallengeDate)
+                    : null;
+                dailyChallengeRecorded = false;
+                if (mode === "match") {
+                    matchDifficulty = difficulty;
+                    botLabel.textContent = `BOT - ${matchDifficulty.toUpperCase()}`;
+                }
+                gameContainer.classList.toggle("match-mode", mode === "match");
+                botBoard.classList.toggle("hidden", mode !== "match");
+                playerModeLabel.textContent = mode === "match"
+                    ? "YOU"
+                    : mode === "dailyChallenge"
+                        ? "DAILY CHALLENGE"
+                        : mode === "timeAttack"
+                            ? "TIME ATTACK"
+                            : "PRACTICE";
+                botRunning = false;
+                snake = [
+                    { x: 6, y: 12 },
+                    { x: 5, y: 12 },
+                    { x: 4, y: 12 }
+                ];
+                direction = { x: 1, y: 0 };
+                nextDirection = { x: 1, y: 0 };
+                score = 0;
+                beadsCollectedThisRun = 0;
+                matchRecorded = false;
+                matchOutcomeRecorded = false;
+                matchTimerDeadline = 0;
+                matchTimerCard.classList.add("timer-hidden");
+                matchTimerCard.classList.remove("urgent");
+                updateMatchTimer(matchTimeLimitMs);
+                stepInterval = 125;
+                lastStep = 0;
+                pulse = 0;
+                particles = [];
+                botScore = 0;
+                botScoreEl.textContent = "0";
+                botTargetScore = 0;
+                scoreEl.textContent = "0";
+                startScreen.classList.add("hidden");
+                dailyChallengeScreen.classList.add("hidden");
+                difficultyScreen.classList.add("hidden");
+                learnScreen.classList.add("hidden");
+                learningOptionsScreen.classList.add("hidden");
+                learningLessonScreen.classList.add("hidden");
+                gameOverScreen.classList.add("hidden");
+                botResultOverlay.classList.add("hidden");
+                botTurnScreen.classList.add("hidden");
+                backToModesButton.classList.remove("hidden");
+                difficultyReturnToLesson = false;
+                dailyChallengeReturnToLesson = false;
+                dailyMissionsReturnToLesson = false;
+                stepInterval = mode === "dailyChallenge" ? activeDailyChallengeRule.startSpeed : 125;
+                if (mode === "timeAttack") {
+                    matchTimerDeadline = performance.now() + timeAttackDurationMs;
+                    matchTimerCard.classList.remove("timer-hidden");
+                    updateMatchTimer(timeAttackDurationMs);
+                }
+                resizeCanvas();
+                spawnFood();
+                if (mode === "match") {
+                    gameRunning = false;
+                    startBotRound();
+                    return;
+                }
+                gameRunning = true;
+                requestAnimationFrame(gameLoop);
+            }
+
+            function finishGame(message, title, timedOut = false) {
+                gameRunning = false;
+                if (gameMode === "match") {
+                    recordMatchOutcome(!timedOut && score > botScore);
+                } else if (gameMode === "dailyChallenge") {
+                    recordDailyChallengeResult(activeDailyChallengeDate, score, beadsCollectedThisRun);
+                }
+                tutorialActive = false;
+                tutorialStage = "";
+                tutorialGuide.classList.add("hidden");
+                if (gameMode === "match" && timedOut) {
+                    gameOverMessage.textContent = `Time ran out. You scored ${score}; the bot scored ${botScore}.`;
+                    gameOverTitle.textContent = "Time's Up!";
+                } else if (gameMode === "match") {
+                    const won = score > botScore;
+                    gameOverMessage.textContent = won
+                        ? `You beat the bot's score of ${botScore}!`
+                        : `You scored ${score}. The bot scored ${botScore}.`;
+                    gameOverTitle.textContent = won ? "You Win!" : "Bot Wins!";
+                } else if (gameMode === "timeAttack") {
+                    gameOverMessage.textContent = timedOut
+                        ? `Time's up! You collected ${beadsCollectedThisRun} beads and scored ${score} points.`
+                        : `Run over. You collected ${beadsCollectedThisRun} beads and scored ${score} points.`;
+                    gameOverTitle.textContent = timedOut ? "Time Attack Complete!" : "Time Attack Over";
+                } else if (gameMode === "dailyChallenge") {
+                    gameOverMessage.textContent =
+                        `You collected ${beadsCollectedThisRun} beads and scored ${score} points. Current streak: ${getCurrentDailyChallengeStreak()} days.`;
+                    gameOverTitle.textContent = "Daily Challenge Complete!";
+                } else {
+                    gameOverMessage.textContent = message;
+                    gameOverTitle.textContent = title || "Game Over";
+                }
+                finalScoreEl.textContent = String(score);
+                matchTimerDeadline = 0;
+                matchTimerCard.classList.add("timer-hidden");
+                backToModesButton.classList.add("hidden");
+                gameContainer.classList.remove("tutorial-mode");
+                resizeCanvas();
+                gameOverScreen.classList.remove("hidden");
+            }
+
+            function returnToModes() {
+                gameRunning = false;
+                botRunning = false;
+                tutorialActive = false;
+                tutorialStage = "";
+                tutorialDialogAction = null;
+                tutorialGuide.classList.add("hidden");
+                tutorialGuide.classList.remove("leaving");
+                tutorialWarningScreen.classList.add("hidden");
+                gameOverScreen.classList.add("hidden");
+                learnScreen.classList.add("hidden");
+                learningOptionsScreen.classList.add("hidden");
+                learningLessonScreen.classList.add("hidden");
+                dailyChallengeScreen.classList.add("hidden");
+                dailyMissionsScreen.classList.add("hidden");
+                startScreen.classList.remove("hidden");
+                difficultyScreen.classList.add("hidden");
+                botBoard.classList.add("hidden");
+                botResultOverlay.classList.add("hidden");
+                botTurnScreen.classList.add("hidden");
+                backToModesButton.classList.add("hidden");
+                matchTimerDeadline = 0;
+                matchTimerCard.classList.add("timer-hidden");
+                matchTimerCard.classList.remove("urgent");
+                gameContainer.classList.remove("match-mode");
+                gameContainer.classList.remove("tutorial-mode");
+                playerModeLabel.textContent = "PRACTICE";
+                gameMode = "practice";
+                difficultyReturnToLesson = false;
+                dailyChallengeReturnToLesson = false;
+                dailyMissionsReturnToLesson = false;
+                resizeCanvas();
+            }
+
+            function startBotRound() {
+                botSnake = [
+                    { x: 6, y: 12 },
+                    { x: 5, y: 12 },
+                    { x: 4, y: 12 }
+                ];
+                botDirection = { x: 1, y: 0 };
+                botScore = 0;
+                const settings = difficultySettings[matchDifficulty];
+                const foodTarget = settings.minFoods +
+                    Math.floor(Math.random() * (settings.maxFoods - settings.minFoods + 1));
+                botTargetScore = foodTarget * 10;
+                botScoreEl.textContent = "0";
+                botLastStep = 0;
+                botStepInterval = settings.botSpeed;
+                botPulse = 0;
+                botRunning = true;
+                syncMatchPresentation();
+                spawnBotFood();
+                drawBot();
+                requestAnimationFrame(botGameLoop);
+            }
+
+            function finishBotRound() {
+                if (!botRunning) return;
+                botRunning = false;
+                botFinalScoreEl.textContent = String(botScore);
+                botScoreToBeatEl.textContent = String(botScore);
+                botResultOverlay.classList.remove("hidden");
+                botRunning = false;
+                syncMatchPresentation();
+                recordMatchPlayed();
+                matchTimerDeadline = performance.now() + matchTimeLimitMs;
+                matchTimerCard.classList.remove("timer-hidden");
+                updateMatchTimer(matchTimeLimitMs);
+                gameRunning = true;
+                lastStep = 0;
+                requestAnimationFrame(gameLoop);
+            }
+
+            function chooseBotDirection() {
+                const turns = [
+                    botDirection,
+                    { x: -botDirection.y, y: botDirection.x },
+                    { x: botDirection.y, y: -botDirection.x }
+                ];
+                const safeTurns = turns.filter(turn => {
+                    const x = (botSnake[0].x + turn.x + gridSize) % gridSize;
+                    const y = (botSnake[0].y + turn.y + gridSize) % gridSize;
+                    const eating = x === botFood.x && y === botFood.y;
+                    const body = eating ? botSnake : botSnake.slice(0, -1);
+                    return !body.some(segment => segment.x === x && segment.y === y);
+                });
+                if (safeTurns.length === 0) return null;
+
+                function distanceAfterTurn(turn) {
+                    const x = (botSnake[0].x + turn.x + gridSize) % gridSize;
+                    const y = (botSnake[0].y + turn.y + gridSize) % gridSize;
+                    const dx = Math.abs(x - botFood.x);
+                    const dy = Math.abs(y - botFood.y);
+                    return Math.min(dx, gridSize - dx) + Math.min(dy, gridSize - dy);
+                }
+
+                const bestDistance = Math.min(...safeTurns.map(distanceAfterTurn));
+                const preferredTurns = safeTurns.filter(turn => distanceAfterTurn(turn) === bestDistance);
+                return preferredTurns[Math.floor(Math.random() * preferredTurns.length)];
+            }
+
+            function botStep() {
+                const turn = chooseBotDirection();
+                if (!turn) {
+                    finishBotRound();
+                    return;
+                }
+                botDirection = turn;
+                const rawHead = {
+                    x: botSnake[0].x + botDirection.x,
+                    y: botSnake[0].y + botDirection.y
+                };
+                const previousHead = botSnake[0];
+                const crossedEdge = rawHead.x < 0 || rawHead.x >= gridSize ||
+                    rawHead.y < 0 || rawHead.y >= gridSize;
+                const head = crossedEdge
+                    ? null
+                    : rawHead;
+                if (crossedEdge) {
+                    botSnake = reformSnakeAfterWrap(botSnake, botDirection, previousHead);
+                    if (botSnake.some(segment => segment.x === botFood.x && segment.y === botFood.y)) {
+                        spawnBotFood();
+                    }
+                    return;
+                }
+                const eating = head.x === botFood.x && head.y === botFood.y;
+                const body = eating ? botSnake : botSnake.slice(0, -1);
+                if (body.some(segment => segment.x === head.x && segment.y === head.y)) {
+                    finishBotRound();
+                    return;
+                }
+
+                botSnake.unshift(head);
+                if (eating) {
+                    botScore += 10;
+                    botScoreEl.textContent = String(botScore);
+                    botStepInterval = Math.max(40, botStepInterval - 1);
+                    if (botScore >= botTargetScore) {
+                        finishBotRound();
+                        return;
+                    }
+                    spawnBotFood();
+                } else {
+                    botSnake.pop();
+                }
+            }
+
+            function botGameLoop(timestamp) {
+                if (!botRunning) return;
+                if (timestamp - botLastStep >= botStepInterval) {
+                    botStep();
+                    botLastStep = timestamp;
+                }
+                botPulse += 0.08;
+                drawBot();
+                if (botRunning) requestAnimationFrame(botGameLoop);
+            }
+
+            function setDirection(x, y) {
+                if (tutorialActive && tutorialStage === "movement") {
+                    const expectedMove = tutorialMoves[tutorialMoveIndex];
+                    if (x !== expectedMove.x || y !== expectedMove.y) return;
+                }
+                if (x + direction.x === 0 && y + direction.y === 0) return;
+                nextDirection = { x, y };
+            }
+
+            function step() {
+                direction = nextDirection;
+                const rawHead = {
+                    x: snake[0].x + direction.x,
+                    y: snake[0].y + direction.y
+                };
+                const previousHead = snake[0];
+                const crossedEdge = rawHead.x < 0 || rawHead.x >= gridSize ||
+                    rawHead.y < 0 || rawHead.y >= gridSize;
+                const head = crossedEdge ? null : rawHead;
+                const eating = crossedEdge
+                    ? false
+                    : head.x === food.x && head.y === food.y;
+                const bodyToCheck = eating ? snake : snake.slice(0, -1);
+                if (!crossedEdge && bodyToCheck.some(segment => segment.x === head.x && segment.y === head.y)) {
+                    finishGame("You ran into an obstacle!", "Game Over");
+                    return;
+                }
+
+                if (crossedEdge) {
+                    snake = reformSnakeAfterWrap(snake, direction, previousHead);
+                    if (snake.some(segment => segment.x === food.x && segment.y === food.y)) {
+                        spawnFood();
+                    }
+                } else {
+                    snake.unshift(head);
+                    if (!eating) snake.pop();
+                }
+                if (tutorialActive && tutorialStage === "movement") {
+                    const expectedMove = tutorialMoves[tutorialMoveIndex];
+                    if (direction.x === expectedMove.x && direction.y === expectedMove.y) {
+                        completeTutorialMove();
+                    }
+                }
+                if (eating) {
+                    beadsCollected += 1;
+                    beadsCollectedThisRun += 1;
+                    renderProgress();
+                    saveProgressStats();
+                    updateDailyMission("collectBeads");
+                    if (beadsCollectedThisRun >= 8) {
+                        updateDailyMission("collectInOneRun");
+                    }
+                    score += 10;
+                    scoreEl.textContent = String(score);
+                    if (score >= 150) updateDailyMission("scoreInOneRun");
+                    if (score > highScore) {
+                        highScore = score;
+                        highScoreEl.textContent = String(highScore);
+                        try {
+                            localStorage.setItem("hungry_snake_highscore", String(highScore));
+                        } catch (error) {
+                            console.warn("Could not save the high score.", error);
+                        }
+                    }
+                    if (gameMode === "match" && score > botScore) {
+                        finishGame("", "You Win!");
+                        return;
+                    }
+                    stepInterval = Math.max(65, stepInterval - 2);
+                    addFoodParticles(food.x, food.y);
+                    if (tutorialActive && tutorialStage === "collect") {
+                        tutorialFoodCount += 1;
+                        tutorialDialogueProgress.textContent = `Beads collected: ${tutorialFoodCount} / 5`;
+                        if (tutorialFoodCount === 5) {
+                            finishTutorialCollection();
+                            return;
+                        }
+                        spawnFood();
+                    } else {
+                        spawnFood();
+                    }
+                }
+            }
+
+            function addFoodParticles(x, y) {
+                for (let i = 0; i < 10; i += 1) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 0.7 + Math.random() * 1.8;
+                    particles.push({
+                        x: (x + 0.5) * cellSize,
+                        y: (y + 0.5) * cellSize,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        life: 1
+                    });
+                }
+            }
+
+            function drawBoard(targetContext, boardCellSize, boardSnake, boardDirection, boardFood, boardPulse, boardParticles) {
+                const size = boardCellSize * gridSize;
+                const boardSkin = equippedSkins.board;
+                const beadSkin = equippedSkins.bead;
+                const snakeSkin = tutorialActive ? null : equippedSkins.snake;
+                targetContext.clearRect(0, 0, size, size);
+                targetContext.fillStyle = boardSkin.colors.base;
+                targetContext.fillRect(0, 0, size, size);
+                targetContext.strokeStyle = boardSkin.colors.grid;
+                targetContext.lineWidth = 1;
+                for (let i = 1; i < gridSize; i += 1) {
+                    const position = i * boardCellSize;
+                    targetContext.beginPath();
+                    targetContext.moveTo(position, 0);
+                    targetContext.lineTo(position, size);
+                    targetContext.moveTo(0, position);
+                    targetContext.lineTo(size, position);
+                    targetContext.stroke();
+                }
+
+                const foodRadius = boardCellSize * (0.25 + Math.sin(boardPulse) * 0.035);
+                targetContext.save();
+                targetContext.shadowColor = beadSkin.colors.glow;
+                targetContext.shadowBlur = boardCellSize * 0.8;
+                targetContext.fillStyle = beadSkin.colors.fill;
+                targetContext.beginPath();
+                targetContext.arc((boardFood.x + 0.5) * boardCellSize, (boardFood.y + 0.5) * boardCellSize, foodRadius, 0, Math.PI * 2);
+                targetContext.fill();
+                targetContext.shadowBlur = 0;
+                targetContext.fillStyle = beadSkin.colors.highlight;
+                targetContext.beginPath();
+                targetContext.arc(
+                    (boardFood.x + 0.5) * boardCellSize - foodRadius * 0.25,
+                    (boardFood.y + 0.5) * boardCellSize - foodRadius * 0.25,
+                    foodRadius * 0.24,
+                    0,
+                    Math.PI * 2
+                );
+                targetContext.fill();
+                targetContext.restore();
+
+                const activeParticles = boardParticles.filter(particle => particle.life > 0);
+                for (const particle of activeParticles) {
+                    particle.x += particle.vx;
+                    particle.y += particle.vy;
+                    particle.life -= 0.035;
+                    targetContext.globalAlpha = Math.max(0, particle.life);
+                    targetContext.fillStyle = snakeSkin ? snakeSkin.colors.glow : "#00f3ff";
+                    targetContext.beginPath();
+                    targetContext.arc(particle.x, particle.y, boardCellSize * 0.07, 0, Math.PI * 2);
+                    targetContext.fill();
+                }
+                targetContext.globalAlpha = 1;
+
+                for (let i = boardSnake.length - 1; i >= 0; i -= 1) {
+                    const segment = boardSnake[i];
+                    const inset = boardCellSize * 0.08;
+                    targetContext.fillStyle = snakeSkin
+                        ? i === 0 ? snakeSkin.colors.head : i === boardSnake.length - 1 ? snakeSkin.colors.tail : snakeSkin.colors.body
+                        : i === 0 ? "#70ffff" : `hsl(${185 - Math.min(i * 2, 45)}, 90%, ${Math.max(42, 64 - i * 0.35)}%)`;
+                    targetContext.shadowColor = snakeSkin ? snakeSkin.colors.glow : "#00f3ff";
+                    targetContext.shadowBlur = i === 0 ? boardCellSize * 0.45 : 0;
+                    targetContext.beginPath();
+                    targetContext.roundRect(
+                        segment.x * boardCellSize + inset,
+                        segment.y * boardCellSize + inset,
+                        boardCellSize - inset * 2,
+                        boardCellSize - inset * 2,
+                        boardCellSize * 0.28
+                    );
+                    targetContext.fill();
+                }
+                targetContext.shadowBlur = 0;
+
+                if (boardSnake.length > 0) {
+                    const head = boardSnake[0];
+                    const centerX = (head.x + 0.5) * boardCellSize;
+                    const centerY = (head.y + 0.5) * boardCellSize;
+                    const eyeOffset = boardCellSize * 0.17;
+                    const eyeRadius = boardCellSize * 0.055;
+                    const perpX = -boardDirection.y;
+                    const perpY = boardDirection.x;
+                    targetContext.fillStyle = "#07101b";
+                    for (const side of [-1, 1]) {
+                        targetContext.beginPath();
+                        targetContext.arc(
+                            centerX + boardDirection.x * eyeOffset + perpX * eyeOffset * side,
+                            centerY + boardDirection.y * eyeOffset + perpY * eyeOffset * side,
+                            eyeRadius,
+                            0,
+                            Math.PI * 2
+                        );
+                        targetContext.fill();
+                    }
+                }
+                return activeParticles;
+            }
+
+            function draw() {
+                particles = drawBoard(ctx, cellSize, snake, direction, food, pulse, particles);
+            }
+
+            function drawBot() {
+                if (isSingleBoardMatch()) {
+                    drawBoard(ctx, cellSize, botSnake, botDirection, botFood, botPulse, []);
+                    return;
+                }
+                drawBoard(botCtx, botCellSize, botSnake, botDirection, botFood, botPulse, []);
+            }
+
+            function gameLoop(timestamp) {
+                if (!gameRunning) return;
+                if ((gameMode === "match" || gameMode === "timeAttack") && matchTimerDeadline > 0) {
+                    const timeRemaining = matchTimerDeadline - timestamp;
+                    updateMatchTimer(timeRemaining);
+                    if (timeRemaining <= 0) {
+                        finishGame("", "", true);
+                        draw();
+                        return;
+                    }
+                }
+                if (timestamp - lastStep >= stepInterval) {
+                    step();
+                    lastStep = timestamp;
+                }
+                pulse += 0.08;
+                draw();
+                if (gameRunning) requestAnimationFrame(gameLoop);
+            }
+
+            resetProgressOpenButton.addEventListener("click", () => {
+                resetProgressError.classList.add("hidden");
+                resetProgressScreen.classList.remove("hidden");
+                resetProgressCancelButton.focus();
+            });
+            document.getElementById("daily-missions-open").addEventListener("click", () => {
+                dailyMissionsReturnToLesson = false;
+                startScreen.classList.add("hidden");
+                dailyMissionsScreen.classList.remove("hidden");
+                renderDailyMissions();
+            });
+            document.getElementById("daily-missions-back").addEventListener("click", () => {
+                dailyMissionsScreen.classList.add("hidden");
+                if (dailyMissionsReturnToLesson) {
+                    dailyMissionsReturnToLesson = false;
+                    learningLessonScreen.classList.remove("hidden");
+                } else {
+                    startScreen.classList.remove("hidden");
+                }
+            });
+            resetProgressCancelButton.addEventListener("click", closeResetConfirmation);
+            resetProgressConfirmButton.addEventListener("click", resetSavedProgress);
+            document.getElementById("learn-btn").addEventListener("click", () => {
+                startScreen.classList.add("hidden");
+                difficultyScreen.classList.add("hidden");
+                learnScreen.classList.remove("hidden");
+            });
+            document.getElementById("start-learning-btn").addEventListener("click", () => {
+                learnScreen.classList.add("hidden");
+                learningOptionsScreen.classList.remove("hidden");
+            });
+            document.getElementById("tutorial-warning-btn").addEventListener("click", beginTutorial);
+            tutorialWarningBackButton.addEventListener("click", () => {
+                tutorialWarningScreen.classList.add("hidden");
+                learningOptionsScreen.classList.remove("hidden");
+            });
+            document.getElementById("learning-options-back").addEventListener("click", () => {
+                learningOptionsScreen.classList.add("hidden");
+                learnScreen.classList.remove("hidden");
+            });
+            for (const button of document.querySelectorAll(".lesson-option")) {
+                button.addEventListener("click", () => {
+                    if (button.dataset.lesson === "controls") {
+                        learningOptionsScreen.classList.add("hidden");
+                        tutorialWarningScreen.classList.remove("hidden");
+                    } else {
+                        showLearningLesson(button.dataset.lesson);
+                    }
+                });
+            }
+            learningLessonActionButton.addEventListener("click", beginSelectedLearningLesson);
+            document.getElementById("learning-lesson-back").addEventListener("click", () => {
+                learningLessonScreen.classList.add("hidden");
+                learningOptionsScreen.classList.remove("hidden");
+            });
+            tutorialDialogueButton.addEventListener("click", () => {
+                const action = tutorialDialogAction;
+                tutorialDialogAction = null;
+                if (action) action();
+            });
+            document.getElementById("back-btn").addEventListener("click", () => {
+                learnScreen.classList.add("hidden");
+                startScreen.classList.remove("hidden");
+            });
+            document.getElementById("practice-btn").addEventListener("click", () => startGame("practice"));
+            document.getElementById("daily-challenge-btn").addEventListener("click", () => {
+                dailyChallengeReturnToLesson = false;
+                startScreen.classList.add("hidden");
+                dailyChallengeScreen.classList.remove("hidden");
+                renderDailyChallengeScreen();
+            });
+            document.getElementById("daily-challenge-start").addEventListener("click", () => {
+                renderDailyChallengeScreen();
+                startGame("dailyChallenge");
+            });
+            document.getElementById("daily-challenge-back").addEventListener("click", () => {
+                dailyChallengeScreen.classList.add("hidden");
+                if (dailyChallengeReturnToLesson) {
+                    dailyChallengeReturnToLesson = false;
+                    learningLessonScreen.classList.remove("hidden");
+                } else {
+                    startScreen.classList.remove("hidden");
+                }
+            });
+            document.getElementById("time-attack-btn").addEventListener("click", () => startGame("timeAttack"));
+            document.getElementById("match-btn").addEventListener("click", () => {
+                difficultyReturnToLesson = false;
+                startScreen.classList.add("hidden");
+                difficultyScreen.classList.remove("hidden");
+            });
+            document.getElementById("skins-btn").addEventListener("click", () => {
+                startScreen.classList.add("hidden");
+                skinsScreen.classList.remove("hidden");
+                activeSkinCategory = "snake";
+                selectedSkinId = equippedSkins.snake.id;
+                renderSkinCategory();
+            });
+            document.getElementById("skins-back-btn").addEventListener("click", () => {
+                skinsScreen.classList.add("hidden");
+                startScreen.classList.remove("hidden");
+            });
+            document.getElementById("difficulty-back-btn").addEventListener("click", () => {
+                difficultyScreen.classList.add("hidden");
+                if (difficultyReturnToLesson) {
+                    difficultyReturnToLesson = false;
+                    learningLessonScreen.classList.remove("hidden");
+                } else {
+                    startScreen.classList.remove("hidden");
+                }
+            });
+            for (const button of document.querySelectorAll(".difficulty-btn")) {
+                button.addEventListener("click", () => startGame("match", button.dataset.difficulty));
+            }
+            document.getElementById("restart-btn").addEventListener("click", () => startGame(gameMode));
+            document.getElementById("mode-select-btn").addEventListener("click", returnToModes);
+            document.getElementById("back-to-modes").addEventListener("click", returnToModes);
+            window.addEventListener("resize", resizeCanvas);
+            window.addEventListener("keydown", event => {
+                const key = event.key.toLowerCase();
+                if (key === "escape" && !resetProgressScreen.classList.contains("hidden")) {
+                    closeResetConfirmation();
+                    return;
+                }
+                const controls = {
+                    arrowup: [0, -1], w: [0, -1],
+                    arrowdown: [0, 1], s: [0, 1],
+                    arrowleft: [-1, 0], a: [-1, 0],
+                    arrowright: [1, 0], d: [1, 0]
+                };
+                if (controls[key]) {
+                    event.preventDefault();
+                    if (gameRunning) setDirection(controls[key][0], controls[key][1]);
+                }
+            });
+
+            let touchStartX = 0;
+            let touchStartY = 0;
+            canvas.addEventListener("touchstart", event => {
+                touchStartX = event.changedTouches[0].clientX;
+                touchStartY = event.changedTouches[0].clientY;
+            }, { passive: true });
+            canvas.addEventListener("touchend", event => {
+                if (!gameRunning) return;
+                const dx = event.changedTouches[0].clientX - touchStartX;
+                const dy = event.changedTouches[0].clientY - touchStartY;
+                if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
+                if (Math.abs(dx) > Math.abs(dy)) setDirection(dx > 0 ? 1 : -1, 0);
+                else setDirection(0, dy > 0 ? 1 : -1);
+            }, { passive: true });
+
+            const padDirections = {
+                "dpad-up": [0, -1],
+                "dpad-down": [0, 1],
+                "dpad-left": [-1, 0],
+                "dpad-right": [1, 0]
+            };
+            for (const [id, vector] of Object.entries(padDirections)) {
+                document.getElementById(id).addEventListener("pointerdown", () => {
+                    if (gameRunning) setDirection(vector[0], vector[1]);
+                });
+            }
+
+            resizeCanvas();
+        })();
+    </script>
+</body>
+</html>
